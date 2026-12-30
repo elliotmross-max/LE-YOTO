@@ -10,3 +10,4 @@ presets.csv
 *.zip
 .venv/
 __pycache__/
+shapes.h

@@ -6,6 +6,7 @@
 #include "controls.h"
 #include "waves.h"
 #include "factory.h"
+#include "shapes.h"
 #define SR 44100
 typedef struct {
  float p[COUNT],phase[3],motion,wand,layer,history[512],env,low,band,noise,tail[4096],velocity;
@@ -16,7 +17,16 @@ typedef struct {
  float prev[14],gain[8];
  float smooth[COUNT],sg[8],pinsmooth[256],xy[2];
  int active,slots[8];
+ int pn,notes[8];float phases[8][3],layers[8];
 } Voice;
+typedef struct {
+ Voice main,voices[8];
+ unsigned age[8],serial,held[128],released[8];
+ uint8_t velocity[128];
+ float tape[65536],spring[4][4096],damping[4],lp[2],flutter,head,fx[8],allpass[4],last[2];
+ float rotor[2][2][1024],scan[2][2048],angle[2],rpm[2],cross[2],lfo,rot[8];
+ unsigned tick;
+} Engine;
 static const float weight[]={0,1,.69f,.19f};
 static void index_routes(Voice*s){
  s->count=0;
@@ -58,17 +68,59 @@ static void preset(Voice*s,int id){
  index_routes(s);
 }
 static void *create(const char*d,const char*j){
- Voice*s=calloc(1,sizeof *s);
+ Voice*s=calloc(1,sizeof(Engine));
  if(s)preset(s,1);
  return s;
 }
+static void silence(Engine*e){
+ Voice*s=&e->main;
+ memset(&s->phase,0,offsetof(Voice,pins)-offsetof(Voice,phase));
+ memset(s->prev,0,sizeof s->prev);s->rng=12345;s->pn=0;
+ memset(e->voices,0,sizeof(*e)-offsetof(Engine,voices));
+}
+static void start(Voice*s,int note,int vel){
+ s->note=note;s->velocity=vel/100.f;s->gate=1;s->stage=1;s->timer=0;
+}
 static void midi(void*v,const uint8_t*m,int n,int src){
- if(n<3)return;
- Voice*s=v;int cmd=m[0]&240;
- if(cmd==144&&m[2]){
-  s->note=m[1];s->velocity=m[2]/100.f;s->gate=1;s->stage=1;s->timer=0;
- }else if((cmd==128||cmd==144)&&m[1]==s->note)s->gate=0;
- else if(cmd==176&&(m[1]==120||m[1]==123)){s->gate=0;s->stage=0;s->env=0;memset(s->prev,0,sizeof s->prev);memset(s->tail,0,sizeof s->tail);}
+ if(n<3||m[1]>127)return;
+ Engine*e=v;Voice*s=&e->main;int cmd=m[0]&240,key=m[1],mode=s->p[VOICES];
+ if(cmd==176&&(key==120||key==123)){silence(e);return;}
+ if(cmd!=128&&cmd!=144)return;
+ int on=cmd==144&&m[2];
+ e->held[key]=on?++e->serial:0;
+ if(on)e->velocity[key]=m[2];
+ if(mode==0||mode==2){
+  int keys[8],count=0;
+  for(int k=0;k<128;k++)if(e->held[k]){
+   int j=count;
+   while(j&&e->held[keys[j-1]]<e->held[k]){if(j<8)keys[j]=keys[j-1];j--;}
+   if(j<8)keys[j]=k;
+   if(count<8)count++;
+  }
+  if(!count){s->gate=0;return;}
+  if(mode==2){
+   float ph[8][3]={0},lay[8]={0};
+   for(int i=0;i<count;i++)for(int j=0;j<s->pn;j++)if(keys[i]==s->notes[j]){
+    memcpy(ph[i],s->phases[j],sizeof ph[i]);lay[i]=s->layers[j];
+   }
+   memcpy(s->phases,ph,sizeof ph);memcpy(s->layers,lay,sizeof lay);
+   memcpy(s->notes,keys,count*sizeof(int));s->pn=count;
+  }
+  if(!s->gate||(on&&mode==0))start(s,keys[0],e->velocity[keys[0]]);
+  else{s->note=keys[0];s->velocity=e->velocity[keys[0]]/100.f;}
+  return;
+ }
+ int limit=mode==1?2:8,best=-1;
+ for(int i=0;i<limit;i++){
+  Voice*q=e->voices+i;
+  if(e->age[i]&&q->note==key){if(!on){q->gate=0;return;}best=i;break;}
+  if(best<0||!e->age[i]||(e->age[best]&&(q->gate<e->voices[best].gate||
+     (q->gate==e->voices[best].gate&&e->age[i]<e->age[best]))))best=i;
+ }
+ if(!on)return;
+ Voice*q=e->voices+best;memset(q,0,sizeof *q);
+ q->rng=e->serial*7919u;e->age[best]=e->serial;e->released[best]=0;
+ start(q,key,m[2]);
 }
 static float clamp(float x,float lo,float hi){return fminf(hi,fmaxf(lo,x));}
 static float lookup(const float*t,float ph){
@@ -79,10 +131,15 @@ static float wave(int j,float ph,float shape,int bank){
  float x=lookup(waves[j][k][bank],ph);
  return x+(a-k)*(lookup(waves[j][k+1][bank],ph)-x);
 }
-static float osc(Voice*s,float*params,int i,float step,int bank){
- float *p=params+4*i,ph=s->phase[i];
+static float osc(float*phase,float*params,int i,float step,int bank){
+ float *p=params+4*i,ph=phase[i];
  float x=(p[2]*wave(i*2,ph,p[1],bank)+p[3]*wave(i*2+1,ph,p[1],bank))/6;
- ph+=step;s->phase[i]=ph-floorf(ph);return x;
+ int shape=(int)params[WAVE1+i];
+ if(shape>0){
+  const int16_t*tab=shapes[shape-1][bank];float u=ph*512;int k=(int)u;
+  x=(tab[k]+(u-k)*(tab[k+1]-tab[k]))*(p[2]+p[3])*(.055f/32768);
+ }
+ ph+=step;phase[i]=ph-floorf(ph);return x;
 }
 // Seeded A-D / E-H field. One voice with interpolated controls and routing.
 static void deal(Voice*s){
@@ -126,30 +183,36 @@ static void field(Voice*s,float*p,float*g,float*w){
  }
 }
 static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float alpha){
- float p[COUNT],step[3],*gain=s->sg,*pins=s->pinsmooth;
+ float p[COUNT],step[8][3],*gain=s->sg,*pins=s->pinsmooth;
  for(int j=0;j<COUNT;j++)p[j]=s->smooth[j]+=alpha*(target[j]-s->smooth[j]);
  for(int j=0;j<8;j++)gain[j]+=alpha*(tg[j]-gain[j]);
  for(int j=0;j<256;j++)pins[j]+=alpha*(tw[j]-pins[j]);
+ for(int j=VOICES;j<=WAVE3;j++)p[j]=target[j];
  int dest[]={SHAPE1,SHAPE2,SHAPE3,VOLUME,RING,NOISE,SPRING,RESPONSE,TUNE1,TUNE2,TUNE3,DECAY,MIX,CUTOFF};
  for(int j=0;j<14;j++){
   float x=pins[224+j]*(gain[6]*(p[STICK_X]-5))+pins[240+j]*(gain[7]*(p[STICK_Y]-5));
   p[dest[j]]=clamp(p[dest[j]]+x,0,10);
- }int bank[3];
+ }int bank[8][3],voices=s->pn?s->pn:1;
+ float scale=1/sqrtf(voices),roots[8];
+ for(int h=0;h<voices;h++){
+ int key=s->pn?s->notes[h]:s->note;
+ roots[h]=220*exp2f((key-69)/12.f)/SR;
  for(int j=0;j<3;j++){
-  float freq=base[j]*exp2f(pins[120+j]*(s->note-60)/12.f+(p[j*4]-(j==2?8:6))*slope[j]);
+  float freq=base[j]*exp2f(pins[120+j]*(key-60)/12.f+(p[j*4]-(j==2?8:6))*slope[j]);
   freq*=exp2f(.0015f*p[DRIFT]*sinf(s->wand+j*2.0944f));
-  step[j]=fminf(freq/SR,.48f);bank[j]=0;
-  while(bank[j]<7&&step[j]*(128>>bank[j])>.49f)bank[j]++;
+  step[h][j]=fminf(freq/SR,.48f);bank[h][j]=0;
+  while(bank[h][j]<7&&step[h][j]*(128>>bank[h][j])>.49f)bank[h][j]++;
+ }
  }
  float attack=1/(SR*(.002f+3*powf(p[ATTACK]*.1f,3)));
  float decay=1/(SR*(.004f+5*powf(p[DECAY]*.1f,3)));
  float damping=2-.197f*p[RESPONSE];
  float tone=.005f+.009f*p[COLOUR]*p[COLOUR];
  float g=0,rate=6.2831853f*.03f*exp2f(.9f*p[LFO_RATE])/SR;
- float root=220*exp2f((s->note-69)/12.f)/SR;
+
  s->wand=fmodf(s->wand+n*.000023f,6.2831853f);
  for(int i=0;i<n;i++){
-  float bus[16]={0},x[4];
+  float bus[16]={0},x[4]={0};
   for(int r=0;r<s->count;r++){
    int u=s->route[r],row=u>>4,col=u&15;
    if(row==7&&col>=8&&col<=10)continue;
@@ -161,9 +224,19 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
   case 3:if((s->env-=decay/clamp(1+bus[11],.1f,10))<=0){s->env=0;s->timer=0;s->stage=4;}break;
   case 4:if(s->gate&&p[REPEAT]<10&&++s->timer>p[REPEAT]*4410)s->stage=1;break;
   }
-  x[1]=osc(s,p,1,clamp(step[1]*(1+bus[9]),0,.48f),bank[1]);
-  float phase3=s->phase[2];x[2]=osc(s,p,2,clamp(step[2]*(1+bus[10]),0,.48f),bank[2]);
-  x[0]=osc(s,p,0,clamp(step[0]*(1+bus[8]+p[FM]*x[1]),0,.48f),bank[0]);
+  float tri=0,extra=0;
+  for(int h=0;h<voices;h++){
+   float*ph=s->pn?s->phases[h]:s->phase;
+   float y=osc(ph,p,1,clamp(step[h][1]*(1+bus[9]),0,.48f),bank[h][1]);
+   x[1]+=scale*y;
+   float old=ph[2],z=osc(ph,p,2,clamp(step[h][2]*(1+bus[10]),0,.48f),bank[h][2]);
+   x[2]+=scale*z;
+   tri+=scale*(p[WAVE3]?z*p[TRIANGLE3]/fmaxf(.001f,p[TRIANGLE3]+p[SQUARE3]):p[TRIANGLE3]*wave(5,old,p[SHAPE3],bank[h][2])/6);
+   x[0]+=scale*osc(ph,p,0,clamp(step[h][0]*(1+bus[8]+p[FM]*y),0,.48f),bank[h][0]);
+   float *layer=s->pn?s->layers+h:&s->layer;
+   *layer+=roots[h];if(*layer>=1)*layer-=1;
+   if(p[SUB]||p[FIFTH])extra+=scale*.024f*s->env*s->velocity*(p[SUB]*sinf(6.2831853f**layer)+p[FIFTH]*sinf(18.849556f**layer));
+  }
   s->rng=1664525u*s->rng+1013904223u;
   float white=(s->rng>>8)*(1.f/8388608)-1;
   s->noise+=tone*(white-s->noise);
@@ -171,7 +244,7 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
   float in=bus[7],dry=bus[3];
   for(int j=0;j<4;j++)in+=x[j]*p[FILTERED1+j]*.1f;
   s->prev[2]=x[0]*p[DRY1]*.1f;s->prev[3]=x[1]*p[DRY2]*.1f;
-  float tri=p[TRIANGLE3]*wave(5,phase3,p[SHAPE3],bank[2])/6;
+
   s->prev[4]=(x[2]-tri)*p[DRY3]*.1f;s->prev[5]=tri*p[DRY3]*.1f;
   s->prev[6]=x[3]*p[DRYNOISE]*.1f;s->prev[7]=(s->note-60)/12.f;s->prev[8]=s->velocity;
   s->prev[10]=s->env*gain[2];
@@ -191,9 +264,6 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
   float a=s->tail[(t+4096-1327)&4095],r=s->tail[(t+4096-2081)&4095];
   s->tail[t]=clamp(y+(.2f+.027f*p[SPRING])*(a-r),-2,2);
   s->prev[13]=(a+r)*.05f*clamp(p[MIX]+5*bus[12],0,10);
-  s->layer+=root;if(s->layer>=1)s->layer-=1;
-  float extra=0;
-  if(p[SUB]||p[FIFTH])extra=.024f*s->env*s->velocity*(p[SUB]*sinf(6.2831853f*s->layer)+p[FIFTH]*sinf(18.849556f*s->layer));
   s->history[t&511]=.5f*(bus[0]+bus[2])+extra;
   float side=.045f*p[WIDTH]*s->history[(t+512-397)&511];
   for(int c=0;c<2;c++){
@@ -211,9 +281,7 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
   }
  }
 }
-static void render(void*v,int16_t*out,int n){
- Voice*s=v;float target[COUNT],tg[8],tw[256];
- field(s,target,tg,tw);
+static void single(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw){
  s->count=0;
  for(int j=0;j<224;j++)if(tw[j]||s->pinsmooth[j]>1e-5f)s->route[s->count++]=j;
  float tau=SR*(.012f+.008f*target[GLIDE]*target[GLIDE]);
@@ -223,6 +291,7 @@ static void render(void*v,int16_t*out,int n){
   s->active=1;out+=2*len;n-=len;
  }
 }
+#include "returns.h"
 static int get(void*v,const char*k,char*b,int n){
  Voice*s=v;const char*str=NULL;
  if(!strncmp(k,"slot_name_",10)&&k[10]>='a'&&k[10]<='h'){deal(s);return snprintf(b,n,"%s",patches[s->slots[k[10]-'a']].name);}
@@ -230,10 +299,12 @@ static int get(void*v,const char*k,char*b,int n){
  if(!strcmp(k,"preset_count"))return snprintf(b,n,"806");
  if(!strcmp(k,"preset_name"))return snprintf(b,n,"%s",s->preset<=800?patches[s->preset].name:names[s->preset-801]);
  if(!strcmp(k,"state")){
-  if(n<COUNT*4+263)return -1;
-  int len=snprintf(b,n,"S3%03d",s->preset);
-  for(int i=0;i<COUNT;i++)len+=snprintf(b+len,n-len,"%04d",(int)roundf(s->p[i]*100));
-  return len+get(v,"matrix",b+len,n-len);
+  if(n<VOICES*4+128+5+40+1)return -1;
+  int len=snprintf(b,n,"S4%03d",s->preset);
+  for(int i=0;i<VOICES;i++)len+=snprintf(b+len,n-len,"%04d",(int)roundf(s->p[i]*100));
+  for(int i=VOICES;i<COUNT;i++)len+=snprintf(b+len,n-len,"%02x",(int)roundf(s->p[i]*(i<DRIVE?1:10)));
+  for(int i=0;i<256;i+=2)b[len++]="0123456789abcdef"[4*s->pins[i]+s->pins[i+1]];
+  b[len]=0;return len;
  }
  if(!strcmp(k,"matrix")&&n>=257){for(int i=0;i<256;i++)b[i]='0'+s->pins[i];b[256]=0;return 256;}
  if(!strcmp(k,"pin"))return snprintf(b,n,"%d",s->pins[cursor(s)]);
@@ -248,11 +319,12 @@ static int get(void*v,const char*k,char*b,int n){
 }
 static void set(void*v,const char*k,const char*x){
  Voice*s=v;
- if(!strcmp(k,"preset")){preset(s,atoi(x));return;}
+ if(!strcmp(k,"preset")){int mode=s->p[VOICES];preset(s,atoi(x));s->p[VOICES]=mode;return;}
  if(!strcmp(k,"state")){
   int legacy=!strncmp(x,"S2",2),num=legacy?MORPH:COUNT;
   int off=legacy?3:5;
-  if(strlen(x)!=off+num*4+256||(!legacy&&strncmp(x,"S3",2)))return;
+  int modern=!strncmp(x,"S4",2);if(!legacy)num=VOICES;
+  if(strlen(x)!=off+num*4+(modern?168:256)||(!modern&&!legacy&&strncmp(x,"S3",2)))return;
   int id=0;for(int j=2;j<off;j++){if(x[j]<'0'||x[j]>'9')return;id=id*10+x[j]-'0';}
   if(legacy)id+=801;
   if(id>=806)return;
@@ -265,10 +337,24 @@ static void set(void*v,const char*k,const char*x){
    if((i==ROW||i==COLUMN)&&(a<100||a>1600||a%100))return;
    p[i]=a*.01f;
   }
+  if(modern)for(int i=VOICES;i<COUNT;i++){
+   int val=0;
+   for(int j=0;j<2;j++){char c=*t++;int d=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;if(d<0)return;val=16*val+d;}
+   if((i==SCANNER&&val>30)||(i==SPEED&&val>10)||val>(i==VOICES?3:i<DRIVE?65:100))return;
+   p[i]=val/(i<DRIVE?1.f:10.f);
+  }
+  char unpacked[257];
+  if(modern){
+   for(int i=0;i<128;i++){
+    const char*hex="0123456789abcdef";const char*ptr=strchr(hex,t[i]);if(!ptr)return;
+    unpacked[2*i]='0'+(ptr-hex)/4;unpacked[2*i+1]='0'+(ptr-hex)%4;
+   }
+   unpacked[256]=0;t=unpacked;
+  }
   for(int i=0;i<256;i++)if(t[i]<'0'||t[i]>'3')return;
-  preset(s,id);memcpy(s->p,p,sizeof p);set(s,"matrix",t);return;
+  silence(v);preset(s,id);memcpy(s->p,p,sizeof p);set(s,"matrix",t);return;
  }
- if(!strcmp(k,"panic")){memset(&s->phase,0,offsetof(Voice,pins)-offsetof(Voice,phase));s->rng=12345;memset(s->prev,0,sizeof s->prev);}
+ if(!strcmp(k,"panic")){silence(v);return;}
  if(!strcmp(k,"matrix")&&strlen(x)==256){
   for(int i=0;i<256;i++)if(x[i]<'0'||x[i]>'3')return;
   for(int i=0;i<256;i++)s->pins[i]=x[i]-'0';
@@ -276,6 +362,17 @@ static void set(void*v,const char*k,const char*x){
  }
  for(int i=0;i<COUNT;i++)if(!strcmp(k,keys[i])){
   float f=strtof(x,NULL);if(!isfinite(f))return;
+  if(i>=VOICES&&i<=WAVE3){
+   if(i==VOICES){const char*mode[]={"MONO","DUO","PARA","POLY"};for(int j=0;j<4;j++)if(!strcmp(x,mode[j]))f=j;}
+   f=roundf(clamp(f,0,i==VOICES?3:65));
+   if(i==VOICES&&f!=s->p[i])silence(v);
+   s->p[i]=f;return;
+  }
+  if(i==SCANNER||i==SPEED){
+   const char*labels[]={"Off","Chorus","Vibrato","Both","Slow","Fast"};
+   for(int j=0;j<6;j++)if(!strcmp(x,labels[j]))f=j%4;
+   s->p[i]=roundf(clamp(f,0,i==SPEED?1:3));return;
+  }
   if(i==PIN){s->pins[cursor(s)]=roundf(clamp(f,0,3));index_routes(s);}
   else s->p[i]=(i==ROW||i==COLUMN)?roundf(clamp(f,1,16)):clamp(f,0,i==FIELD_X?9:10);
   return;

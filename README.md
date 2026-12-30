@@ -1,16 +1,16 @@
 # LE-YOTO
 
-A monophonic matrix synth for Ableton Move running Schwung. Play three oscillators, steer a resonant filter between low-pass, band-pass and high-pass, and interpolate eight sounds on a two-row XY field.
+An eight-voice matrix synth for Ableton Move running Schwung. Play three oscillators, steer a resonant filter between low-pass, band-pass and high-pass, and interpolate eight sounds on a two-row XY field.
 
 [Interactive field guide](https://elliotmross-max.github.io/LE-YOTO/) · [Player manual](MANUAL.md)
 
-## 0.3.0 · Experimental
+## 0.4.0 · Experimental
 
-Tested with a native C harness. The ARM64 Linux build has not been tested on Move. This independent study uses measurements from KNS Synth-E. It uses an original DSP implementation and does not bundle the commercial plug-in or its factory data.
+Tested with a native C harness. The ARM64 Linux build has not been tested on Move. The module includes a Schwung browser editor, 65 additional waveform choices per oscillator, tube-style saturation, stereo spring and tape returns, chorus, vibrato and a two-speed rotary stage. Build assets are generated locally.
 
 ### Build locally on macOS
 
-Install Zig, Clang, Python 3.12 and your copy of KNS Synth-E at the default VST3 location. Clone Schwung into ~/schwung for its API v2 header. From the project root run
+Install Zig, Clang, Python 3.12 and the locally installed VST3 required by import_bank.py at the path shown in that script. Clone Schwung into ~/schwung for its API v2 header. From the project root run
 
 ```sh
 python3.12 -m venv .venv
@@ -18,7 +18,8 @@ python3.12 -m venv .venv
 pip install numpy pedalboard mido
 python import_bank.py
 python bank.py
-python controls.py
+python shapes.py
+python remote.py
 scratch=$(mktemp -d)
 project=$PWD
 (cd "$scratch" && python "$project/probe.py" && python "$project/fit.py" "$project")
@@ -26,12 +27,14 @@ sh build.sh
 zip -r LE-YOTO.zip le-yoto
 ```
 
-The capture step renders 30 isolated notes and can take several minutes. The importer expects the 801-program layout and parameter names from the reference version. Keep generated files local. The output folder contains module.json and dsp.so.
+The capture step renders 30 isolated notes and can take several minutes. The importer expects the 801-program layout and parameter names from the reference version. Keep generated files local. The output folder contains module.json, web_ui.html and dsp.so.
 
 ### Verify
 
 ```sh
 python test.py
+clang -O3 -I "$HOME/schwung/src/host" performance.c -o "$scratch/performance"
+"$scratch/performance" > "$scratch/performance.pcm"
 clang -O3 -I "$HOME/schwung/src/host" verify.c -o "$scratch/check"
 "$scratch/check" > "$scratch/peaks.csv"
 ```

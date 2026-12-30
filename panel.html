@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LE-YOTO · Remote</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121316;color:#eadabe;font:13px system-ui}main{max-width:1180px;margin:auto;padding:16px;border-inline:7px solid #513f37;background:repeating-linear-gradient(#ffffff03 0 1px,transparent 1px 4px),#24242a}
+header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:2px solid #d69364;padding-bottom:13px}h1{font:italic 900 34px/1 system-ui;letter-spacing:-2px;margin:0}small,h2,button,output,select,input{font:12px ui-monospace,monospace}small{letter-spacing:2px;color:#f2ae76}button,select,input[type=number]{background:#14171a;border:1px solid #655f58;color:#ffdfad;border-radius:5px;padding:9px;cursor:pointer;min-width:0}button:hover,button.on{background:#f5ae6a;color:#201b17}output{color:#8bedd2}#patch{font:16px monospace;color:#8bf2cc;min-width:140px}section{margin:14px 0;border:1px solid #58544f;border-radius:9px;background:#1d1f23;padding:12px}h2{margin:0 0 12px;letter-spacing:2px;color:#f2ae76;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}label{display:grid;gap:7px;font-weight:600;min-width:0}label span{display:flex;justify-content:space-between;flex-wrap:wrap}input[type=range]{width:100%;accent-color:#e89c65;margin:0;cursor:pointer}#pad{touch-action:none;position:absolute;inset:17% 12%;cursor:crosshair;background:linear-gradient(90deg,#76d8be50 1px,transparent 1px) 0 0/33.333% 100%,linear-gradient(#76d8be33 1px,transparent 1px) 0 0/100% 25%;border:1px solid #70bd9e}
+.screen{height:210px;background:radial-gradient(ellipse,#183c39,#0c1b20 75%);position:relative;border-radius:12px;border:3px solid #090d10;overflow:hidden}
+#pad b{position:absolute;transform:translate(-50%,-50%);color:#a6ffe0;background:#133331;padding:5px;text-align:center;font:12px monospace;border:1px solid #518977;width:31%;border-radius:4px;pointer-events:none}
+#dot{position:absolute;width:20px;height:20px;border:2px solid #ffcc7b;box-shadow:0 0 16px #ff994f;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
+#pins{display:grid;grid-template-columns:repeat(17,1fr);gap:3px;text-align:center;max-width:590px;margin:auto;font:11px monospace}#pins button{aspect-ratio:1;padding:0;border-radius:50%;background:#100f13}#pins button[data-p="1"]{background:#f5775d}#pins button[data-p="2"]{background:#73c295}#pins button[data-p="3"]{background:#fff0ce}
+#rotor{width:40px;height:40px;border-radius:50%;background:repeating-conic-gradient(#ffb768 0deg 10deg,#15171a 10deg 22deg,#75f2c2 22deg 30deg,#181620 30deg 45deg);border:4px solid #090c12;box-shadow:0 0 12px #6fffc433;animation:turn 5s linear infinite;animation-play-state:paused}
+@keyframes turn{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#rotor{animation:none}}
+@media(max-width:630px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:8px;border:0}#pad b{font-size:10px}.screen{height:250px}section{padding:8px}nav{gap:4px}button{padding:7px}}
+</style>
+<main><header><div class="row"><div id="rotor"></div><div><h1>LE-YOTO</h1><small>ORBITAL AUDIO · 04</small></div></div><output id="status">Waiting for Schwung</output><button id="panic">Panic</button></header>
+<section class="row"><button id="prev" aria-label="Previous preset">◀</button><input id="preset" type="number" min="0" max="805" value="1" aria-label="Preset number"><button id="next" aria-label="Next preset">▶</button><strong id="patch">—</strong></section>
+<div id="voice" class="grid"></div>
+<section><h2>Variation field · A–H</h2><div class="screen"><div id="pad"><i id="dot"></i></div></div><br><div id="xy" class="grid"></div></section>
+<nav></nav><section><h2 id="title"></h2><div id="edit" class="grid"></div><div id="pins"></div></section>
+<small>STEREO · VALVE / SPRING / TAPE / ROTOR</small></main>
+<script src="/static/schwung-remote-api.js"></script>
+<script>
+const [meta,pages]=/*CONTROL_DATA*/;
+const $=id=>document.getElementById(id),api=window.schwungRemote
+const val=Object.fromEntries(meta.map(m=>[m.key,m.default??0])),controls={},tabs=[],points=[]
+const pad=$('pad'),letters='abcdefgh'
+let matrix='',preset=1
+function send(k,v){if(api)api.setParam('synth:'+k,String(v))}
+function change(k,v){val[k]=Number(v);send(k,v);paint()}
+function make(m){
+ let label=document.createElement('label'),line=document.createElement('span'),out=document.createElement('output')
+ line.textContent=m.name;line.append(out)
+ let input=document.createElement(m.options?'select':'input')
+ if(m.options)m.options.forEach((v,i)=>input.add(new Option(v,i)))
+ else{input.type='range';input.min=m.min??0;input.max=m.max??10;input.step=m.step??.1}
+ input.id='param-'+m.key;input.setAttribute('aria-label',m.name)
+ input.oninput=()=>change(m.key,input.value)
+ label.append(line,input);controls[m.key]={label,input,out,m}
+}
+meta.forEach(make)
+function load(id,page){$(id).replaceChildren(...page.knobs.map(k=>controls[k].label))}
+load('voice',pages[0]);load('xy',pages.find(p=>p.name==='XY Field'))
+function show(p,b){
+ tabs.forEach(t=>t.classList.toggle('on',t===b))
+ $('title').textContent=p.name;load('edit',p);$('pins').style.display=p.name==='Matrix'?'grid':'none'
+}
+for(let p of pages.slice(1)){
+ if(p.name==='XY Field')continue
+ let b=document.createElement('button');b.textContent=p.name;b.onclick=()=>show(p,b);tabs.push(b);document.querySelector('nav').append(b)
+}
+tabs.find(b=>b.textContent==='Motion').click()
+for(let i=0;i<8;i++){
+ let b=document.createElement('b');b.style.left=i%4*100/3+'%';b.style.top=i<4?'0%':'100%';b.textContent=letters[i].toUpperCase();points.push(b);pad.append(b)
+}
+function paint(){
+ for(const [k,{input,out,m}] of Object.entries(controls)){
+  input.value=val[k];out.textContent=m.options?'':Number(val[k]).toFixed(m.step===.01?2:1)
+ }
+ let x=0,y=0,t=0
+ for(let i=0;i<8;i++){let w=val['slot_'+letters[i]]/10;t+=w;x+=w*(i%4);y+=w*Math.floor(i/4)}
+ const r=Math.max(0,1-t)
+ $('dot').style.left=100*(x+r*val.field_x/3)/(3*Math.max(1,t))+'%'
+ $('dot').style.top=100*(y+r*val.field_y/10)/Math.max(1,t)+'%'
+ $('rotor').style.animationPlayState=val.rotary?'running':'paused'
+ $('rotor').style.animationDuration=val.speed?'1.2s':'6s'
+}
+function move(ev){
+ const r=pad.getBoundingClientRect(),norm=v=>Math.min(1,Math.max(0,v))
+ change('field_x',(9*norm((ev.clientX-r.left)/r.width)).toFixed(2));change('field_y',(10*norm((ev.clientY-r.top)/r.height)).toFixed(2))
+}
+pad.onpointerdown=ev=>{pad.setPointerCapture(ev.pointerId);for(let k of letters)if(val['slot_'+k])change('slot_'+k,0);change('amount',10);move(ev)}
+pad.onpointermove=ev=>{if(pad.hasPointerCapture(ev.pointerId))move(ev)}
+const cells=[]
+for(let j=0;j<17;j++)for(let k=0;k<17;k++){
+ const b=document.createElement(j&&k?'button':'span')
+ if(!j||!k)b.textContent=j||(!k?'':String.fromCharCode(64+k))
+ else{
+  const i=cells.length;cells.push(b);b.title=String.fromCharCode(64+k)+j;b.setAttribute('aria-label',b.title);b.disabled=true
+  b.onclick=()=>{if(matrix.length!==256)return;setMatrix(matrix.slice(0,i)+((Number(matrix[i])+1)%4)+matrix.slice(i+1));send('matrix',matrix)}
+ }
+ $('pins').append(b)
+}
+function setMatrix(s){if(!/^[0-3]{256}$/.test(s))return;matrix=s;cells.forEach((b,i)=>{b.disabled=false;b.dataset.p=s[i]})}
+function pick(i){preset=Math.min(805,Math.max(0,Math.round(i)));$('preset').value=preset;send('preset',preset)}
+$('prev').onclick=()=>pick(preset-1);$('next').onclick=()=>pick(preset+1);$('preset').onchange=e=>pick(+e.target.value);$('panic').onclick=()=>send('panic',1)
+function receive(params){
+ for(let [key,v] of Object.entries(params)){
+  if(!key.startsWith('synth:'))continue
+  let k=key.slice(6);$('status').textContent='● Schwung linked'
+  if(k==='preset')$('preset').value=preset=Number(v)
+  if(k==='preset_name')$('patch').textContent=v
+  if(k==='matrix')setMatrix(v)
+  if(k.startsWith('slot_name_')&&points[letters.indexOf(k.at(-1))])points[letters.indexOf(k.at(-1))].textContent=k.at(-1).toUpperCase()+' · '+v
+  if(controls[k]){let n=Number(v);if(!Number.isFinite(n))n=controls[k].m.options?.indexOf(v);if(n>=0)val[k]=n}
+ }
+ paint()
+}
+if(api)api.onParamChange(receive)
+else $('status').textContent='Preview · no device'
+paint()
+</script></html>
