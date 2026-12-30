@@ -1,0 +1,12 @@
+factory.json
+factory.h
+waves.h
+presets.csv
+*.so
+*.pcm
+*.wav
+*.npy
+*.csv
+*.zip
+.venv/
+__pycache__/
