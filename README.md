@@ -8,7 +8,20 @@ An eight-voice matrix synth for Ableton Move running Schwung. Play three oscilla
 
 Tested with a native C harness. The ARM64 Linux build has not been tested on Move. The module includes a Schwung browser editor, 65 additional waveform choices per oscillator, tube-style saturation, stereo spring and tape returns, chorus, vibrato and a two-speed rotary stage. Build assets are generated locally.
 
-### Build locally on macOS
+## Hardware references
+
+LE-YOTO’s synth engine has its own design. Only four effects target the sound of specific hardware.
+
+| Effect | Hardware reference | What to listen for |
+|---|---|---|
+| Stereo spring | **AKG BX 20** | A quick response followed by a dense, warm tail |
+| Tape echo | **Watkins Shadow Echo** | Unevenly spaced repeats that darken and drift |
+| Stereo chorus | **Roland SDD-320 Dimension D** | A wider stereo image with subtle pitch movement |
+| Rotary cabinet | **Leslie Model 950** | The horn and bass drum changing speed at different rates |
+
+These are digital interpretations built for LE-YOTO. They have not been calibrated against individual hardware units. The tube drive and vibrato are LE-YOTO designs.
+
+## Build locally on macOS
 
 Install Zig, Clang, Python 3.12 and the locally installed VST3 required by import_bank.py at the path shown in that script. Clone Schwung into ~/schwung for its API v2 header. From the project root run
 

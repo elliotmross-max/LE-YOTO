@@ -35,7 +35,18 @@ Both returns rejoin the main signal before the scanner and rotary stage. Scanner
 
 Rotary blends in a two-band cabinet. Speed selects Slow or Fast. The matching knobs set the target rates. Higher Acceleration settings give longer ramps. The low drum takes longer to change speed than the horn. Spread changes the stereo microphone separation. Try Rotary 7, Spread 8 and Acceleration 4, then switch speeds while holding a chord.
 
-These are original digital models inspired by vintage hardware. They have not been calibrated against individual physical units.
+## Hardware references
+
+LE-YOTO’s synth engine has its own design. Only four effects target the sound of specific hardware.
+
+| Effect | Hardware reference | What to listen for |
+|---|---|---|
+| Stereo spring | **AKG BX 20** | A quick response followed by a dense, warm tail |
+| Tape echo | **Watkins Shadow Echo** | Unevenly spaced repeats that darken and drift |
+| Stereo chorus | **Roland SDD-320 Dimension D** | A wider stereo image with subtle pitch movement |
+| Rotary cabinet | **Leslie Model 950** | The horn and bass drum changing speed at different rates |
+
+These are digital interpretations built for LE-YOTO. They have not been calibrated against individual hardware units. The tube drive and vibrato are LE-YOTO designs.
 
 ## Morph a held note
 
@@ -70,4 +81,4 @@ On Sine reference (801), clear D3 and set H3 red. D10 already feeds the filtered
 
 ## Current limits
 
-Audio is approximate. The original studio effects, arpeggiator, alternate wiring charts, metering and complete output processing are absent. The importer retains original settings locally in factory.json. The sound engine uses a subset. The filter, gain staging, envelopes and spring are independent models. Some patches drive the output limiter. Tests cover native renders and state, with device performance and host recall still unverified.
+The bank importer preserves source settings in factory.json. LE-YOTO uses the controls it supports and supplies its own effects. Imported arpeggiator, studio effects, alternate routing charts and meter settings are inactive. Some patches drive the output limiter. Tests cover native renders and state, with device performance and host recall still unverified.
