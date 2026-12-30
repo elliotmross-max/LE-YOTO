@@ -14,6 +14,7 @@ typedef struct {
  int note,gate,stage;
  unsigned char pins[256],route[256];
  int count,preset;
+ float ladder[4],warm;
  float prev[14],gain[8];
  float smooth[COUNT],sg[8],pinsmooth[256],xy[2];
  int active,slots[8];
@@ -25,7 +26,15 @@ typedef struct {
  uint8_t velocity[128];
  float tape[65536],spring[4][4096],damping[4],lp[2],flutter,head,fx[8],allpass[4],last[2];
  float rotor[2][2][1024],scan[2][2048],angle[2],rpm[2],cross[2],lfo,rot[8];
- unsigned tick;
+ float board[MASTER-HEAT+5],charge,magnet[2],presenceLP[2],dc[2],flux[2];
+ float cab[2][6],air[2][2048],cabMix[3];
+ unsigned tick,tankTail,tapeTail;
+ uint8_t down[128],chord[128],vel[128];
+ int size,pressed,sounding,untilStep,untilOff;
+ unsigned stepIndex,random;
+ double residue,clockEnd;
+ long long lastPulse[2];
+ int clockLive;
 } Engine;
 static const float weight[]={0,1,.69f,.19f};
 static void index_routes(Voice*s){
@@ -75,13 +84,13 @@ static void *create(const char*d,const char*j){
 static void silence(Engine*e){
  Voice*s=&e->main;
  memset(&s->phase,0,offsetof(Voice,pins)-offsetof(Voice,phase));
- memset(s->prev,0,sizeof s->prev);s->rng=12345;s->pn=0;
+ memset(s->prev,0,sizeof s->prev);memset(s->ladder,0,sizeof s->ladder);s->warm=0;s->rng=12345;s->pn=0;
  memset(e->voices,0,sizeof(*e)-offsetof(Engine,voices));
 }
 static void start(Voice*s,int note,int vel){
  s->note=note;s->velocity=vel/100.f;s->gate=1;s->stage=1;s->timer=0;
 }
-static void midi(void*v,const uint8_t*m,int n,int src){
+static void dispatch(void*v,const uint8_t*m,int n,int src){
  if(n<3||m[1]>127)return;
  Engine*e=v;Voice*s=&e->main;int cmd=m[0]&240,key=m[1],mode=s->p[VOICES];
  if(cmd==176&&(key==120||key==123)){silence(e);return;}
@@ -122,6 +131,11 @@ static void midi(void*v,const uint8_t*m,int n,int src){
  q->rng=e->serial*7919u;e->age[best]=e->serial;e->released[best]=0;
  start(q,key,m[2]);
 }
+// Bounded rational saturation for the hot voice path.
+static inline float sat(float x){
+ if(x>=3)return 1;if(x<=-3)return -1;
+ float x2=x*x;return x*(27+x2)/(27+9*x2);
+}
 static float clamp(float x,float lo,float hi){return fminf(hi,fmaxf(lo,x));}
 static float lookup(const float*t,float ph){
  float a=ph*512;int i=(int)a;return t[i]+(a-i)*(t[i+1]-t[i]);
@@ -133,11 +147,16 @@ static float wave(int j,float ph,float shape,int bank){
 }
 static float osc(float*phase,float*params,int i,float step,int bank){
  float *p=params+4*i,ph=phase[i];
- float x=(p[2]*wave(i*2,ph,p[1],bank)+p[3]*wave(i*2+1,ph,p[1],bank))/6;
+ float x=0;
  int shape=(int)params[WAVE1+i];
  if(shape>0){
   const int16_t*tab=shapes[shape-1][bank];float u=ph*512;int k=(int)u;
   x=(tab[k]+(u-k)*(tab[k+1]-tab[k]))*(p[2]+p[3])*(.055f/32768);
+ }
+ else{
+  if(p[2]!=0)x=p[2]*wave(i*2,ph,p[1],bank);
+  if(p[3]!=0)x+=p[3]*wave(i*2+1,ph,p[1],bank);
+  x/=6;
  }
  ph+=step;phase[i]=ph-floorf(ph);return x;
 }
@@ -194,12 +213,19 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
   p[dest[j]]=clamp(p[dest[j]]+x,0,10);
  }int bank[8][3],voices=s->pn?s->pn:1;
  float scale=1/sqrtf(voices),roots[8];
+ s->warm+=(s->env-s->warm)*(.000013f*n);
+ const float offset[3]={-.62f,.29f,.91f};
  for(int h=0;h<voices;h++){
  int key=s->pn?s->notes[h]:s->note;
  roots[h]=220*exp2f((key-69)/12.f)/SR;
  for(int j=0;j<3;j++){
   float freq=base[j]*exp2f(pins[120+j]*(key-60)/12.f+(p[j*4]-(j==2?8:6))*slope[j]);
   freq*=exp2f(.0015f*p[DRIFT]*sinf(s->wand+j*2.0944f));
+  // Shared die temperature, residual pitch-scale mismatch in cents/octave.
+  if(p[HEAT]+p[TRACKING]>.0001f){
+   float cents=offset[j]*(p[HEAT]*s->warm+.16f*p[TRACKING]*(key-60)/12.f);
+   freq*=exp2f(cents/1200);
+  }
   step[h][j]=fminf(freq/SR,.48f);bank[h][j]=0;
   while(bank[h][j]<7&&step[h][j]*(128>>bank[h][j])>.49f)bank[h][j]++;
  }
@@ -252,12 +278,37 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
   // Trapezoidal state variable low-pass.
   s->motion+=rate;if(s->motion>=6.2831853f)s->motion-=6.2831853f;
   if(!(i&15))g=tanf(3.14159265f*18*exp2f(clamp(p[CUTOFF]+.45f*p[LFO_DEPTH]*sinf(s->motion)+s->env*p[SWEEP]+bus[13]*4,0,10))/SR);
+  if(p[CELL]>.001f){
+   float k=.43f*p[CELL];
+   in=sat(k*in)*(1+.24f*k)/k;
+  }
   float b=(s->band+g*(in-s->low))/(1+g*(g+damping));
   float l=s->low+g*b;
   s->band=2*b-s->band;s->low=2*l-s->low;
   float high=in-l-damping*b,m=p[MORPH]*.2f;
   float filtered=m<1?l+m*(b-l):b+(m-1)*(high-b);
+  // Four trapezoidal integrators. Solve instantaneous global feedback
+  // from the cascade gain and its delayed state before updating the cells.
+  if(p[POLES]>.001f){
+   float a=g/(1+g),q=1-a,*st=s->ladder;
+   float memory=q*(st[3]+a*(st[2]+a*(st[1]+a*st[0])));
+   float res=.37f*p[RESPONSE];
+   float u=(in-res*memory)/(1+res*a*a*a*a);
+   float tap4[5]={clamp(u,-3,3)};
+   for(int k=0;k<4;k++){
+    float delta=(tap4[k]-st[k])*a;
+    tap4[k+1]=st[k]+delta;st[k]=clamp(st[k]+2*delta,-6,6);
+   }
+   float lp=tap4[4],bp=4*(tap4[2]-2*tap4[3]+lp);
+   float hp=tap4[0]-4*tap4[1]+6*tap4[2]-4*tap4[3]+lp;
+   float alt=m<1?lp+m*(bp-lp):bp+(m-1)*(hp-bp);
+   filtered+=.1f*p[POLES]*(alt-filtered);
+  }else memset(s->ladder,0,sizeof s->ladder);
   s->prev[9]=clamp(filtered*gain[0],-2,2);
+  if(p[OTA]>.001f){
+   float current=.55f*p[OTA];
+   dry=sat(current*dry)*(1+.11f*current)/current;
+  }
   s->prev[11]=clamp(dry*s->env*s->velocity*gain[1],-2,2);
   float y=bus[6];
   unsigned t=s->pos++&4095;
@@ -286,12 +337,13 @@ static void single(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw){
  for(int j=0;j<224;j++)if(tw[j]||s->pinsmooth[j]>1e-5f)s->route[s->count++]=j;
  float tau=SR*(.012f+.008f*target[GLIDE]*target[GLIDE]);
  while(n>0){
-  int len=n>32?32:n;
+  int len=n>64?64:n;
   chunk(s,out,len,target,tg,tw,s->active?1-expf(-len/tau):1);
   s->active=1;out+=2*len;n-=len;
  }
 }
 #include "returns.h"
+#include "arp.h"
 static int get(void*v,const char*k,char*b,int n){
  Voice*s=v;const char*str=NULL;
  if(!strncmp(k,"slot_name_",10)&&k[10]>='a'&&k[10]<='h'){deal(s);return snprintf(b,n,"%s",patches[s->slots[k[10]-'a']].name);}
@@ -299,10 +351,11 @@ static int get(void*v,const char*k,char*b,int n){
  if(!strcmp(k,"preset_count"))return snprintf(b,n,"806");
  if(!strcmp(k,"preset_name"))return snprintf(b,n,"%s",s->preset<=800?patches[s->preset].name:names[s->preset-801]);
  if(!strcmp(k,"state")){
-  if(n<VOICES*4+128+5+40+1)return -1;
-  int len=snprintf(b,n,"S4%03d",s->preset);
+  if(n<VOICES*4+128+5+2*(COUNT-VOICES)+1)return -1;
+  int len=snprintf(b,n,"S5%03d",s->preset);
   for(int i=0;i<VOICES;i++)len+=snprintf(b+len,n-len,"%04d",(int)roundf(s->p[i]*100));
-  for(int i=VOICES;i<COUNT;i++)len+=snprintf(b+len,n-len,"%02x",(int)roundf(s->p[i]*(i<DRIVE?1:10)));
+  for(int i=VOICES;i<CLOCK;i++)len+=snprintf(b+len,n-len,"%02x",(int)roundf(s->p[i]*(i<DRIVE?1:10)));
+  for(int i=CLOCK;i<COUNT;i++)len+=snprintf(b+len,n-len,"%02x",(int)s->p[i]+32);
   for(int i=0;i<256;i+=2)b[len++]="0123456789abcdef"[4*s->pins[i]+s->pins[i+1]];
   b[len]=0;return len;
  }
@@ -319,12 +372,14 @@ static int get(void*v,const char*k,char*b,int n){
 }
 static void set(void*v,const char*k,const char*x){
  Voice*s=v;
- if(!strcmp(k,"preset")){int mode=s->p[VOICES];preset(s,atoi(x));s->p[VOICES]=mode;return;}
+ if(!strcmp(k,"preset")){int mode=s->p[VOICES];float perf[COUNT-LATCH];
+  memcpy(perf,s->p+LATCH,sizeof perf);preset(s,atoi(x));s->p[VOICES]=mode;
+  memcpy(s->p+LATCH,perf,sizeof perf);return;}
  if(!strcmp(k,"state")){
   int legacy=!strncmp(x,"S2",2),num=legacy?MORPH:COUNT;
   int off=legacy?3:5;
-  int modern=!strncmp(x,"S4",2);if(!legacy)num=VOICES;
-  if(strlen(x)!=off+num*4+(modern?168:256)||(!modern&&!legacy&&strncmp(x,"S3",2)))return;
+  int v5=!strncmp(x,"S5",2),modern=v5||!strncmp(x,"S4",2);if(!legacy)num=VOICES;
+  if(strlen(x)!=off+num*4+(v5?128+2*(COUNT-VOICES):modern?168:256)||(!modern&&!legacy&&strncmp(x,"S3",2)))return;
   int id=0;for(int j=2;j<off;j++){if(x[j]<'0'||x[j]>'9')return;id=id*10+x[j]-'0';}
   if(legacy)id+=801;
   if(id>=806)return;
@@ -337,10 +392,12 @@ static void set(void*v,const char*k,const char*x){
    if((i==ROW||i==COLUMN)&&(a<100||a>1600||a%100))return;
    p[i]=a*.01f;
   }
-  if(modern)for(int i=VOICES;i<COUNT;i++){
+  if(modern)for(int i=VOICES;i<(v5?COUNT:HEAT);i++){
    int val=0;
    for(int j=0;j<2;j++){char c=*t++;int d=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;if(d<0)return;val=16*val+d;}
-   if((i==SCANNER&&val>30)||(i==SPEED&&val>10)||val>(i==VOICES?3:i<DRIVE?65:100))return;
+   if(i>=CLOCK){val-=32;if(val<rhythmMin[i-CLOCK]||val>rhythmMax[i-CLOCK])return;p[i]=val;continue;}
+   if((i==CABINET&&(val>30||val%10))||(i==SCANNER&&val>30)||(i==SPEED&&val>10)||val>(i==VOICES?3:i<DRIVE?65:100))return;
+   if(i>=LATCH&&i<=OCTAVES&&(val%10||val>10*perfMax[i-LATCH]||(i==OCTAVES&&val<10)))return;
    p[i]=val/(i<DRIVE?1.f:10.f);
   }
   char unpacked[257];
@@ -368,6 +425,19 @@ static void set(void*v,const char*k,const char*x){
    if(i==VOICES&&f!=s->p[i])silence(v);
    s->p[i]=f;return;
   }
+  if(i==HEAT)s->p[TRACKING]=.6f*clamp(f,0,10);
+  if(i==POLES)s->p[CELL]=.5f*clamp(f,0,10);
+  if(i==TRIODE)s->p[OTA]=.35f*clamp(f,0,10);
+  if(i==MIC){s->p[DISTANCE]=.65f*clamp(f,0,10);s->p[ROOM]=.6f*clamp(f,0,10);}
+  if(i>=CLOCK){rhythm_set(v,i,f,x);return;}
+  if(i>=LATCH){
+   performance_set(v,i,f,x);return;
+  }
+  if(i==CABINET){
+   const char*labels[]={"Direct","Combo","Open back","Studio"};
+   for(int j=0;j<4;j++)if(!strcmp(x,labels[j]))f=j;
+   s->p[i]=roundf(clamp(f,0,3));return;
+  }
   if(i==SCANNER||i==SPEED){
    const char*labels[]={"Off","Chorus","Vibrato","Both","Slow","Fast"};
    for(int j=0;j<6;j++)if(!strcmp(x,labels[j]))f=j%4;
@@ -379,5 +449,15 @@ static void set(void*v,const char*k,const char*x){
  }
 }
 static int err(void*v,char*b,int n){if(n)b[0]=0;return 0;}
-static plugin_api_v2_t api={2,create,free,midi,set,get,err,render};
-plugin_api_v2_t* move_plugin_init_v2(const host_api_v1_t*h){return &api;}
+// Only navigation, state and the shared 6 x 8 surface are externally writable.
+static int exposed_key(const char*k){
+ for(int i=0;i<48;i++)if(!strcmp(k,keys[exposed[i]]))return 1;
+ return !strcmp(k,"preset")||!strcmp(k,"state")||!strcmp(k,"panic");
+}
+static void host_set(void*v,const char*k,const char*x){if(exposed_key(k))set(v,k,x);}
+static int host_get(void*v,const char*k,char*b,int n){
+ if(!exposed_key(k))for(int i=0;i<COUNT;i++)if(!strcmp(k,keys[i]))return -1;
+ return get(v,k,b,n);
+}
+static plugin_api_v2_t api={2,create,free,midi,host_set,host_get,err,render};
+plugin_api_v2_t* move_plugin_init_v2(const host_api_v1_t*h){tempo_query=h?h->get_bpm:NULL;beat_query=h?h->get_beat_position:NULL;return &api;}

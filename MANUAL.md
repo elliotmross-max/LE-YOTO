@@ -1,84 +1,59 @@
-# LE-YOTO • Player manual • 0.4.0
+# LE-YOTO • 0.5.0 player manual
 
-## Start playing
+## First sound
 
-Load the le-yoto module folder using your Schwung setup. Start with low monitor volume. Select LE-YOTO as a sound generator. The initial sound is Rung Bass. Turn the first six knobs to mix oscillator pairs, then use cutoff and volume. Open Voicing to change the default MONO mode.
+Keep module.json, dsp.so and web_ui.html together in the le-yoto folder. Load LE-YOTO as a Schwung sound generator and start at low monitor volume. The first sound is Rung Bass. Pick the voice mode before playing. Changing modes clears notes and effect tails.
 
-Program 000 is Blank Slate, a silent initialization patch. Programs 001–800 follow the original global IDs. The first 20 introduce each category. The remaining 780 are in blocks of 39. The generated presets.csv pairs each new name with its source and category. Programs 801–805 are calibration patches.
+Move and Schwung Remote share **48 controls on six pages**. Preset browsing and Panic are separate commands. The remote HOLD and ARP buttons mirror the Arpeggiator page. Open the synth panel for the active slot in Schwung Manager and wait for “Schwung linked.”
 
-## Voicing
+| Page | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Voice | Voices | Wave 1 | Wave 2 | Wave 3 | Cutoff | Response | Attack | Decay |
+| Variations | A | B | C | D | E | F | G | H |
+| Arpeggiator | Hold | Arp | Order | Rate | Octaves | Gate | Swing | Glide |
+| Rhythm | Clock | Meter | Pulse A | Pulse B | Offset | Walk | Meet | Stride |
+| Circuit | Heat | Poles | Triode | Power | Sag | Iron | Cabinet | Mic |
+| Returns | Tank | Tape | Feedback | Rotary | Speed | Scanner | Intensity | Volume |
 
-| Mode | Notes | Playing behavior |
-|---|---|---|
-| MONO | 1 | Last note wins. Releasing it returns to a key still held. |
-| DUO | 2 | Two independent envelopes and filters. |
-| PARA | 8 | Up to eight pitches feed one filter and contour. The first key opens the envelope and the last release closes it. |
-| POLY | 8 | Independent pitch, envelope, filter and matrix processing for each voice. |
+## Try five against three in 7/8
 
-DUO and POLY reclaim released voices first, then the oldest held voice. Changing mode clears notes and effects tails. The mode stays selected as you browse presets. Saving a patch stores the mode, waveform choices and effects settings. Older patch states load with the new features at their defaults.
+1. Choose program 803, Low sweep. Set Attack to 0 and Decay to 1.5. Enable Hold, play a chord and release the keys.
+2. Enable Arp. Choose Weave under Clock and start Move’s transport. Set Meter to 7/8, Pulse A to 5 and Pulse B to 3.
+3. Set Offset to 2, Walk to 1 and Stride to 2. The second rhythm now moves forward a clock tick per cycle. Every B hit advances the pitch sequence by two places.
+4. Set Offset and Walk to zero and switch Meet from Merge to Hollow. The downbeat disappears where the two lanes meet. Choose Only to isolate those collisions.
+5. Turn off Arp to hear the held chord in the selected voice mode. Turn off Hold to release it. Panic clears sounding and latched notes and return tails.
 
-**Wave 1–3** each offer Blend plus 65 shapes. Blend uses the oscillator's original two level controls and Shape. Selecting a new wave uses the sum of the two levels as amplitude. Start with one level raised. Try Organ, Bell, a narrow Pulse, Steps, Fold, FM, Sync or Phase. High notes use tables with fewer upper harmonics to reduce aliasing. Set the wave choices after selecting a preset.
+**Hold feeds Arp.** It remembers note order and velocity. Release every physical key before playing a replacement chord. Hold and Arp settings survive preset changes. Notes themselves are never saved. This routing is internal and does not transmit MIDI to other tracks.
 
-## Schwung browser
+### Clock and rhythm
 
-Keep web_ui.html beside dsp.so and module.json. Open the Schwung manager Remote UI, select the slot hosting LE-YOTO and open its synth panel. Wait for “Schwung linked.” Choose a program by ID or use the arrows. Dragging the field clears the eight pulls and sets Amount to 10. Use Matrix to cycle pin strengths. Panic stops all voices and clears the returns. If the browser only shows the preview, open it through the manager.
+- **Free** starts immediately at host tempo, falling back to 120 BPM. **Move** follows transport position at the selected Rate. **Weave** uses the same transport but replaces Rate with two evenly divided pulse trains. Move and Weave wait when beat position is unavailable or transport stops. Use Free on older hosts.
+- **Meter** sets a repeating cycle of 4/4 or 3, 5, 7, 9, 11, 13 or 15 eighth notes. It leaves the project meter unchanged. A 7/8 cycle rolls across 4/4 bar lines. The host beat grid sets timing while pitch order starts with the chord.
+- **Pulse A** sets 1–16 hits per cycle. **Pulse B** sets 0–16. Zero disables B. **Offset** moves B by ±12 clock ticks. **Walk** adds up to ±6 ticks per cycle. Each tick lasts 1/24 of a quarter note. The phase wraps within B’s pulse spacing.
+- **Meet** handles simultaneous pulses. Merge triggers once. Hollow skips coincidences. Accent adds up to 32 velocity units. Only plays coincidences alone. Some settings intentionally produce silence.
+- **Stride** advances 1–8 pitch positions after B fires. It also applies to a merged hit. Try 3 with four held notes.
+- **Order** offers Up, Down, Up down, Played and Random. **Octaves** spans 1–4. **Gate** sets note-on length from 5% to 95% of a pulse interval. Envelope release can linger after note-off. **Swing** delays alternate hits. **Glide** smooths patch changes and XY movement, with a 12–812 ms time constant.
 
-## Tube, tank and tape
+## Voice and variations
 
-Drive raises the gain of an asymmetric saturation stage. Bias at 5 centers it. Turn Bias either way for more even harmonics. A little Drive goes a long way with eight voices.
+MONO follows the most recent held key. DUO plays two independent voices. PARA shares one filter and envelope among up to eight pitches. POLY gives eight notes independent envelopes and filters. DUO and POLY reclaim released voices first, then steal the oldest held voice.
 
-Tank sends the tube output through a stereo spring model. Damp shortens and darkens its dense reflections. This return is separate from the per-voice spring in matrix row 14. Tape sends to three unevenly spaced heads. Time moves all three heads, Feedback controls repeat length and Wobble adds slow drift and flutter. Changing Time during a repeat bends its pitch.
+Each oscillator offers its preset blend and 65 additional waves. A new waveform uses the existing oscillator level, so it can be silent if the patch disables that oscillator. Cutoff and Response affect the filter path. Attack and Decay shape the envelope path. Routing, waveform levels and other internal settings come from the patch bank.
 
-## Rotary and scanner
+Each preset seeds eight different sound slots. The top row is A–D and the bottom row E–H. Turn one pull to 10 to reach its sound. Multiple pulls aim the cursor between slots. Up to four neighbors contribute at each location. The remote XY pad writes the same eight controls. Lower all eight to return to the base patch. Selecting a preset assigns another group.
 
-Both returns rejoin the main signal before the scanner and rotary stage. Scanner offers Off, Chorus, Vibrato and Both. Intensity sets modulation depth. Select Chorus for subtle stereo widening or Vibrato for pitch movement without the dry signal.
+Program 000 is silent initialization. Programs 001–800 are the sound bank. The first 20 introduce the categories. Programs 801–805 are test sounds. The local presets.csv maps names to IDs. Imported settings that the engine does not support remain in the local archive. Saved states from 0.4 load with neutral circuit additions. The current interface replaces the earlier manual matrix editor with preset routing and the variation field.
 
-Rotary blends in a two-band cabinet. Speed selects Slow or Fast. The matching knobs set the target rates. Higher Acceleration settings give longer ramps. The low drum takes longer to change speed than the horn. Spread changes the stereo microphone separation. Try Rotary 7, Spread 8 and Acceleration 4, then switch speeds while holding a chord.
+## Circuit and returns
 
-## Hardware references
+**Heat** combines gradual warm-up drift with small tracking differences. **Poles** moves from the two-pole filter toward a four-stage feedback filter and increases input saturation. **Triode** adds gain-dependent compression before the envelope and asymmetric tube coloration before both sends.
 
-LE-YOTO’s synth engine has its own design. Only four effects target the sound of specific hardware.
+**Tank** sends to a damped stereo spring network. **Tape** sends to three unevenly spaced echo heads. **Feedback** controls repeat persistence. **Scanner** selects Off, Chorus, Vibrato or Both. **Intensity** controls modulation. **Rotary** blends in the horn and drum. **Speed** switches between two target speeds with different acceleration for each rotor. **Volume** adjusts the voice mix feeding this path.
 
-| Effect | Hardware reference | What to listen for |
-|---|---|---|
-| Stereo spring | **AKG BX 20** | A quick response followed by a dense, warm tail |
-| Tape echo | **Watkins Shadow Echo** | Unevenly spaced repeats that darken and drift |
-| Stereo chorus | **Roland SDD-320 Dimension D** | A wider stereo image with subtle pitch movement |
-| Rotary cabinet | **Leslie Model 950** | The horn and bass drum changing speed at different rates |
+After the returns, **Power** blends a push-pull output pair. **Sag** lets a loud chord briefly reduce gain across both channels. **Iron** saturates the low-frequency portion of the signal. **Cabinet** selects Direct, Combo, Open back or Studio. Direct bypasses the speaker and microphone. **Mic** moves from a close dynamic sound to a darker ribbon sound with greater distance and early reflections.
 
-These are digital interpretations built for LE-YOTO. They have not been calibrated against individual hardware units. The tube drive and vibrato are LE-YOTO designs.
+Try Heat 4, Poles 6, Triode 5, Power 5, Sag 4, Iron 5, Open back and Mic 3. Bring up Tank 4 and Tape 3. To compare, select the same preset again.
 
-## Morph a held note
+## Test limits
 
-1. Hold middle C. Open **XY Field**. Set Amount to 10 and Glide to 3.
-2. Set Field Y to 0 and sweep Field X from 0 to 9. Try Y at 5 to blend both rows. At Y 10 you hear only the bottom row.
-3. Turn Shuffle for a different set of eight unique sounds. The starting preset and Shuffle together determine the selection. Saving the module state retains that selection.
-4. Open **Variations**. The eight encoders correspond to A through H. Raise one to 10 to travel to that slot. Turn it down as you raise the next. Equal pulls point toward their midpoint, which can pass through another sound.
-5. Return all pulls and Amount to zero for the starting sound. Changing the base preset deals a new group and clears the pulls. Glide survives the change.
-
-| Field Y / X | 0 | 3 | 6 | 9 |
-|---|---|---|---|---|
-| 0 | A | B | C | D |
-| 10 | E | F | G | H |
-
-LE-YOTO uses bilinear interpolation between up to four neighboring slots. It blends synth parameters and pin strengths for each playing voice. With no pulls, Amount sets the balance between the base and field. Pulls also raise the field contribution. Glide smooths changes in short processing blocks with a time constant from 12 to 812 ms. Extreme tuning differences can create audible pitch sweeps. The public guide illustrates the field offline. The Schwung remote controls the instrument directly.
-
-## Motion
-
-Morph at 0 is low-pass, 5 is band-pass and 10 is high-pass. Try Morph 3, LFO Rate 5 and LFO Depth 2 with a resonant patch. Rate spans 0.03–15.36 Hz. Depth sweeps up to 4.5 octaves either way. Only signals routed through H reach this filter.
-
-Drift detunes the three oscillators slowly. Sub adds a sine one octave below the key and Fifth adds a sine a perfect fifth above. Fold reflects waveform peaks for extra harmonics. Width offsets a delayed signal in opposite directions across the stereo pair. These effects are neutral on preset load.
-
-## Matrix and envelope
-
-Select Row 1–16 and Column 1–16 (A–P), then Pin. Use 0 to clear, 1 for red, 2 for green and 3 for white. Their gains are 0, 1, 0.69 and 0.19. Both source red tolerances map to red. Stick X and Y are centered at 5 and are separate from the variation field.
-
-Rows 1–7 carry output returns, oscillator 1, oscillator 2, oscillator 3 square, oscillator 3 triangle and noise. Rows 8–14 carry pitch, velocity, filter, contour, shaped signal, ring product and reverb. Rows 15 and 16 assign joystick controls.
-
-A/C feed outputs. D feeds the envelope. E and F multiply. G feeds the spring model. H feeds the filter. I/J/K control pitch. L/M/N control decay, spring mix and cutoff. O/P affect output levels. Direct outputs can drone. Use low levels when patching feedback.
-
-On Sine reference (801), clear D3 and set H3 red. D10 already feeds the filtered return to the envelope. Lower cutoff and try the Motion page. Repeat at 10 waits for another key. Lower values cycle while held.
-
-## Current limits
-
-The bank importer preserves source settings in factory.json. LE-YOTO uses the controls it supports and supplies its own effects. Imported arpeggiator, studio effects, alternate routing charts and meter settings are inactive. Some patches drive the output limiter. Tests cover native renders and state, with device performance and host recall still unverified.
+The ARM64 renderer has run on Move in a temporary standalone test. The installed host, live transport, simultaneous modules and remote connection still need an integrated session. The output soft limiter reduces peaks but cannot prevent overload in later effects. [Performance notes](TESTS.md)

@@ -1,25 +1,28 @@
 # LE-YOTO
 
-An eight-voice matrix synth for Ableton Move running Schwung. Play three oscillators, steer a resonant filter between low-pass, band-pass and high-pass, and interpolate eight sounds on a two-row XY field.
+An eight-voice matrix synth for Ableton Move running Schwung. Latch a chord, weave two shifting rhythms over the Move clock and pull between eight sounds. Both the hardware and browser editor use the same 48 controls.
 
-[Interactive field guide](https://elliotmross-max.github.io/LE-YOTO/) · [Player manual](MANUAL.md)
+[Interactive guide](https://elliotmross-max.github.io/LE-YOTO/) · [Manual](MANUAL.md) · [Measurements](TESTS.md)
 
-## 0.4.0 · Experimental
+## 0.5.0 · Experimental
 
-Tested with a native C harness. The ARM64 Linux build has not been tested on Move. The module includes a Schwung browser editor, 65 additional waveform choices per oscillator, tube-style saturation, stereo spring and tape returns, chorus, vibrato and a two-speed rotary stage. Build assets are generated locally.
+Six pages of eight controls cover Voice, Variations, Arpeggiator, Rhythm, Circuit and Returns. The ARM64 DSP has been benchmarked on Move in isolation. Live host integration remains unverified.
 
-## Hardware references
+## Inside the instrument
 
-LE-YOTO’s synth engine has its own design. Only four effects target the sound of specific hardware.
+The audio path uses original behavioral models. These vintage parts and units are sonic references. The models have not been fitted to measurements from individual specimens.
 
-| Effect | Hardware reference | What to listen for |
+| Section | Reference | Behavior |
 |---|---|---|
+| Oscillator tracking | MAT02 matched transistor pair | Shared warm-up with residual pitch tracking error |
+| Filter | SSM2040 | Four feedback-coupled filter cells and a saturating input |
+| Gain cell | CA3080 | Nonlinear current limiting before the envelope |
+| Preamp | Telefunken ECC803S | Asymmetric transfer curve, grid cutoff and AC coupling |
+| Output | GEC KT88 pair | Push-pull saturation, shared supply sag and transformer coloration |
 | Stereo spring | **AKG BX 20** | A quick response followed by a dense, warm tail |
 | Tape echo | **Watkins Shadow Echo** | Unevenly spaced repeats that darken and drift |
 | Stereo chorus | **Roland SDD-320 Dimension D** | A wider stereo image with subtle pitch movement |
 | Rotary cabinet | **Leslie Model 950** | The horn and bass drum changing speed at different rates |
-
-These are digital interpretations built for LE-YOTO. They have not been calibrated against individual hardware units. The tube drive and vibrato are LE-YOTO designs.
 
 ## Build locally on macOS
 
@@ -46,6 +49,8 @@ The capture step renders 30 isolated notes and can take several minutes. The imp
 
 ```sh
 python test.py
+clang -O3 -I "$HOME/schwung/src/host" bench.c -o "$scratch/bench"
+"$scratch/bench" > "$scratch/ab.pcm"
 clang -O3 -I "$HOME/schwung/src/host" performance.c -o "$scratch/performance"
 "$scratch/performance" > "$scratch/performance.pcm"
 clang -O3 -I "$HOME/schwung/src/host" verify.c -o "$scratch/check"

@@ -6,6 +6,7 @@ static float tap(float*b,unsigned mask,unsigned t,float delay){
  return x+(delay-k)*(b[(t-k-1)&mask]-x);
 }
 static float wrap(float a){return a>6.2831853f?a-6.2831853f:a;}
+#include "circuit.h"
 static void returns(Engine*e,float*l,float*r){
  unsigned t=e->tick++;
  float *p=e->main.p,*f=e->fx,*rot=e->rot;
@@ -21,7 +22,10 @@ static void returns(Engine*e,float*l,float*r){
    pair[c]=a+(z-a)*f[0]*.1f;
   }
  }
+ input_board(e,pair);
  float send=(pair[0]+pair[1])*.5f;
+ if(f[2]>.0001f)e->tankTail=SR*5;
+ if(e->tankTail){e->tankTail--;
  // Dispersive chain into two coupled spring paths.
  float z=send*f[2]*.1f;
  for(int i=0;i<4;i++){
@@ -42,6 +46,9 @@ static void returns(Engine*e,float*l,float*r){
  }
  pair[0]+=.18f*(read[0]+read[2]-read[3])+.09f*z;
  pair[1]+=.18f*(read[1]-read[2]+read[3])+.09f*z;
+ }
+ if(f[4]>.0001f)e->tapeTail=SR*16;
+ if(e->tapeTail){e->tapeTail--;
  // Unequally spaced heads, moving tape and lossy record amplifier.
  e->flutter=wrap(e->flutter+.000091f);
  float target=2800+4100*f[5];
@@ -52,8 +59,10 @@ static void returns(Engine*e,float*l,float*r){
  e->lp[1]+=.34f*(.25f*h1+.25f*h2+.5f*h3-e->lp[1]);
  e->tape[t&65535]=tanhf(send*f[4]*.1f+.094f*f[6]*e->lp[1]);
  pair[0]+=.48f*h1+.31f*h3;pair[1]+=.48f*h2+.31f*h3;
+ }
  // Opposed stereo chorus, independently selectable pitch modulation.
  int mode=(int)p[SCANNER];
+ if(mode){
  e->lfo=wrap(e->lfo+.000055f);
  float mod=sinf(e->lfo),vib=sinf(13*e->lfo);
  for(int c=0;c<2;c++){
@@ -65,6 +74,8 @@ static void returns(Engine*e,float*l,float*r){
   pair[c]=dry;
  }
  if(mode&1)for(int c=0;c<2;c++)pair[c]+=.047f*rot[7]*(e->last[c]-.7f*e->last[1-c]);
+ }
+ if(rot[0]<.0001f){*l=pair[0];*r=pair[1];output_board(e,l,r,t);return;}
  // Counter-rotating bass drum and horn with separate inertia.
  float hz=p[SPEED]>.5f?3+.6f*rot[3]:.3f+.11f*rot[2];
  float sum[2]={0};
@@ -79,8 +90,9 @@ static void returns(Engine*e,float*l,float*r){
   }
  }
  *l=pair[0]+.1f*rot[0]*(sum[0]-pair[0]);*r=pair[1]+.1f*rot[0]*(sum[1]-pair[1]);
+ output_board(e,l,r,t);
 }
-static void render(void*v,int16_t*out,int n){
+static void audio_block(void*v,int16_t*out,int n){
  Engine*e=v;Voice*s=&e->main;float target[COUNT],tg[8],tw[256];
  field(s,target,tg,tw);
  int mode=s->p[VOICES],limit=mode==1?2:8;
@@ -107,7 +119,8 @@ static void render(void*v,int16_t*out,int n){
    returns(e,&mix[2*i],&mix[2*i+1]);
    for(int c=0;c<2;c++){
     float z=mix[2*i+c];
-    if(fabsf(z)>.85f)z=copysignf(.85f+.14f*tanhf((fabsf(z)-.85f)/.14f),z);
+    // Leave headroom for reconstruction peaks and downstream processing.
+    if(fabsf(z)>.52f)z=copysignf(.52f+.18f*tanhf((fabsf(z)-.52f)/.18f),z);
     out[2*i+c]=lrintf(z*32767);
    }
   }

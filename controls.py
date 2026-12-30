@@ -35,16 +35,56 @@ page('Tube and tape','drive bias tank damp tape time feedback wobble',[0,5,0,5,0
 page('Rotary','rotary speed slow fast acceleration spread scanner intensity',[0,0,2,6,4,7,0,4])
 meta[-7].update(type='enum',options=['Slow','Fast'],max=1)
 meta[-2].update(type='enum',options=['Off','Chorus','Vibrato','Both'],max=3)
+page('Voice board','heat tracking poles cell ota triode',[0,0,0,0,0,0])
+page('Power amp','power balance sag recovery iron presence master',[0,5,0,4,0,5,5])
+page('Cabinet','cabinet mic distance room',[0,0,0,0])
+meta[-4].update(type='enum',options=['Direct','Combo','Open back','Studio'])
+page('Arpeggiator','latch arp order rate octaves gate swing',[0,0,0,3,1,5,0])
+for m,options in zip(meta[-7:],[['Off','On'],['Off','On'],['Up','Down','Up down','Played','Random'],['1/4','1/8','1/8T','1/16','1/16T','1/32']]):
+ m.update(type='enum',options=options)
+meta[-3].update(type='int',min=1,max=4,step=1)
+meta[-7]['name']='Hold'
+meta[21]['name']='Env Hold'
+levels['p4']['params'][1]['name']='Env Hold'
+levels['p'+str(len(root)-1)]['params'][0]['name']='Hold'
+root.insert(1,root.pop())
+page('Rhythm','clock meter pulse_a pulse_b offset walk meet stride',[0,0,4,3,0,0,0,1])
+for i,opts in [(0,['Free','Move','Weave']),(1,['4/4','3/8','5/8','7/8','9/8','11/8','13/8','15/8']),(6,['Merge','Hollow','Accent','Only'])]:
+ meta[-8+i].update(type='enum',options=opts)
+for i,lo,hi in [(2,1,16),(3,0,16),(4,-12,12),(5,-6,6),(7,1,8)]:
+ meta[-8+i].update(type='int',min=lo,max=hi,step=1)
+root.insert(2,root.pop())
 for m in meta:
  if m["type"]=="float":m.pop("min",None)
  if m["type"]=="float" and m.get("default")==0:m.pop("default")
  if m['type']=='enum':
   for k in ['min','max','step']:m.pop(k,None)
-levels['root']=dict(name="LE-YOTO",list_param="preset",count_param="preset_count",name_param="preset_name",params=root,knobs='sine ramp square2 triangle2 square3 triangle3 cutoff volume'.split())
+# Internal patch fields remain in their original serialization order.
+# Both public interfaces use exactly this one list of 48 controls.
+internal=meta
+catalog={m['key']:m for m in internal}
+catalog['voices']['extra_keys']=['slot_name_'+j for j in 'abcdefgh']
+pages=[
+ ('Voice','voices wave1 wave2 wave3 cutoff response attack decay'),
+ ('Variations','slot_a slot_b slot_c slot_d slot_e slot_f slot_g slot_h'),
+ ('Arpeggiator','latch arp order rate octaves gate swing glide'),
+ ('Rhythm','clock meter pulse_a pulse_b offset walk meet stride'),
+ ('Circuit','heat poles triode power sag iron cabinet mic'),
+ ('Returns','tank tape feedback rotary speed scanner intensity volume')]
+root=[];levels={};meta=[]
+for j,(name,words) in enumerate(pages):
+ keys=words.split();assert len(keys)==8
+ tag='g'+str(j)
+ root.append(dict(level=tag,name=name))
+ levels[tag]=dict(name=name,params=[dict(key=k,name=catalog[k]['name']) for k in keys],knobs=keys)
+ meta.extend(catalog[k] for k in keys)
+assert len(set(m['key'] for m in meta))==48
+levels['root']=dict(name="LE-YOTO",list_param="preset",count_param="preset_count",name_param="preset_name",params=root,knobs=levels['g0']['knobs'])
 def dump(x):return json.dumps(x,separators=(',',':'))
 assert len(dump(meta))<8192
 with open('controls.h','w') as f:
- print('enum {'+','.join(m['key'].upper() for m in meta)+',COUNT};',file=f)
- print('static const char *keys[]={'+','.join(dump(m['key']) for m in meta)+'};',file=f)
- print('static const float defaults[]={'+','.join(str(m.get('default',0)) for m in meta)+'};',file=f)
+ print('enum {'+','.join(m['key'].upper() for m in internal)+',COUNT};',file=f)
+ print('static const char *keys[]={'+','.join(dump(m['key']) for m in internal)+'};',file=f)
+ print('static const float defaults[]={'+','.join(str(m.get('default',0)) for m in internal)+'};',file=f)
+ print('static const int exposed[]={'+','.join(m['key'].upper() for m in meta)+'};',file=f)
  for k,v in [('chain',meta),('ui',dict(modes=None,levels=levels))]:print('static const char '+k+'[]='+dump(dump(v))+';',file=f)
