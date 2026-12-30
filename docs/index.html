@@ -1,22 +1,31 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LE-YOTO • XY field guide</title>
+<title>LE-YOTO • Eight-voice synthesizer</title>
 <style>
 *{box-sizing:border-box}body{background:#151716;color:#ecece0;margin:auto;padding:4vw;max-width:1080px;font:17px/1.55 system-ui}nav,footer,.labels{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;font:13px monospace;letter-spacing:1px}a{color:#ceff67}h1{font:900 clamp(64px,14vw,150px)/1 system-ui;letter-spacing:-.085em;margin:46px 0 8px}p{color:#c2c6bb;max-width:680px}section{padding:clamp(12px,3vw,32px);border:1px solid #50574e;border-radius:20px;background:#222621;margin:32px 0}#pad{position:relative;height:clamp(170px,28vw,290px);margin:46px 7%;touch-action:none;cursor:crosshair;background:linear-gradient(90deg,#62695a 1px,transparent 1px) 0 0/33.333% 100%,repeating-linear-gradient(0deg,#464b41 0 1px,transparent 1px 25%);border:1px solid #62695a}b,i{position:absolute;translate:-50% -50%;pointer-events:none}b{background:#ceff67;color:#151716;width:clamp(46px,7vw,70px);padding:4px;border-radius:8px;text-align:center;font: bold 16px monospace}small{display:block;font:12px monospace}i{border:3px solid #ff8455;background:#ff845566;border-radius:50%;width:28px;height:28px;box-shadow:0 0 0 2px #161616}label{display:flex;gap:14px;font:14px monospace;margin-top:15px}input{flex:1;accent-color:#ceff67}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:24px}footer{border-top:1px solid #53594d;padding:26px 0;margin-top:25px}h2{font-size:21px}output{color:#ff996d}
-</style>
-<nav><span>MOVE / SCHWUNG &nbsp; 0.4.0</span><a href="https://github.com/elliotmross-max/LE-YOTO">SOURCE ↗</a></nav>
-<h1>LE-YOTO</h1><p>Eight voices, three oscillators, a patch matrix and eight sounds under one cursor. Hold a note and move between patches while their tuning, filter and routing shift together.</p>
+button,select{background:#ceff67;color:#181c13;border:0;border-radius:6px;padding:10px;font:inherit;cursor:pointer}label output{width:28px}svg text{fill:#fff;font:18px monospace}</style>
+<nav><span>MOVE / SCHWUNG &nbsp; 0.5.0</span><a href="https://github.com/elliotmross-max/LE-YOTO">SOURCE ↗</a></nav>
+<h1>LE-YOTO</h1><p>An eight-voice synthesizer for Ableton Move. Latch a chord, let two rhythms pull it apart and shape the echoes through a stereo tube and speaker model. Six pages. Eight controls each.</p>
 <section><div class="labels"><span>01 / XY FIELD</span><output id="pos"></output></div>
 <div id="pad"><i></i></div>
 <label>Field X<input id="x" type="range" min="0" max="9" step=".01" value="4.5"></label>
 <label>Field Y<input id="y" type="range" min="0" max="10" step=".01" value="5"></label>
-<p>Drag the orange cursor or move the sliders. Percentages show the blend at full Amount with all eight encoder pulls at zero. This silent demo runs independently of Move.</p></section>
-<article><div><h2>Eight variations</h2><p>Open Variations and raise an encoder to pull toward A–H. Shuffle deals a fresh group. Use Glide to slow the transition.</p></div><div><h2>Filter motion</h2><p>Sweep from low-pass through band-pass to high-pass. Try Morph 3, LFO Rate 5 and Depth 2 on Rung Bass.</p></div><div><h2>Voice modes</h2><p>Choose Mono, Duo, Para or eight-voice Poly. Each oscillator offers a paired blend and 65 additional waves.</p></div></article>
-<section><div class="labels"><span>02 / STEREO RETURNS</span><span>REMOTE PANEL</span></div>
+<p>Drag the orange cursor or move the sliders. Percentages show how the remote pad distributes its eight encoder values. This silent demo runs independently of Move.</p></section>
+<article><div><h2>Voice</h2><p>Choose Mono, Duo, Para or Poly. Each oscillator offers a paired blend and 65 additional waves.</p></div><div><h2>Variations</h2><p>Pull toward A–H. Raise Glide to slow a transition or lower all eight pulls to hear the base sound.</p></div><div><h2>Arpeggiator</h2><p>Press HOLD and play a chord. Release the keys and press ARP. The chord stays in memory until you replace it.</p></div></article>
+<section><div class="labels"><span>02 / RHYTHM</span><output id="hits"></output></div>
+<h2>Five against three in 7/8</h2>
+<p>Two lines share a cycle of 84 clock ticks. Shift B to move the amber hits. Walk adds a shift each time you advance a cycle. Hollow removes simultaneous hits.</p>
+<svg viewBox="0 0 740 160" role="img" aria-label="Pulse lanes A, B and combined rhythm" style="width:100%;background:#161917;border-radius:8px"><g id="lanes"></g></svg>
+<label>Pulse A<input id="pa" type="range" min="1" max="16" value="5"><output></output></label>
+<label>Pulse B<input id="pb" type="range" min="0" max="16" value="3"><output></output></label>
+<label>Offset<input id="shift" type="range" min="-12" max="12" value="0"><output></output></label>
+<label>Walk<input id="walk" type="range" min="-6" max="6" value="1"><output></output></label>
+<div class="labels"><button id="advance">Next cycle</button><button id="reset">Reset cycle</button><select id="rule" aria-label="Meet rule"><option>Merge</option><option>Hollow</option><option>Accent</option><option>Only</option></select></div></section>
+<section><div class="labels"><span>03 / CIRCUIT + RETURNS</span><span>REMOTE PANEL</span></div>
 <h2>From glowing valves to spinning horns</h2><p>Push a chord through the tube stage. Send a little to the stereo tank and a little more to the three tape heads. Let the echoes rise through the chorus as the horn speeds up.</p>
 <p>Four vintage units guide the effects design. The <strong>AKG BX 20</strong> inspires the spring tail, the <strong>Watkins Shadow Echo</strong> the tape repeats, the <strong>Roland SDD-320 Dimension D</strong> the stereo chorus and the <strong>Leslie Model 950</strong> the rotary cabinet.</p>
-<p>These digital interpretations are the only parts of LE-YOTO modeled on specific hardware. The synth engine, tube drive and vibrato have their own designs.</p>
-<img src="panel.png" alt="LE-YOTO remote with XY variations, oscillator selectors and stereo rotary controls" style="width:100%;border-radius:10px">
-<p>The browser editor ships in the module. Open the synth panel in Schwung Remote to control it. This experimental build has been tested on desktop, with Move hardware testing still to come.</p></section><footer><a href="https://github.com/elliotmross-max/LE-YOTO/blob/main/MANUAL.md">PLAYER MANUAL ↗</a><a href="https://github.com/elliotmross-max/LE-YOTO#build-locally-on-macos">BUILD GUIDE ↗</a></footer>
+<p>The circuit page takes inspiration from matched MAT02 transistors, SSM2040 filter cells, a CA3080 gain stage, a Telefunken ECC803S preamp and a GEC KT88 output pair. These are behavioral interpretations. Choose a combo, open-back or studio enclosure, then sweep Mic from close and clear to darker and more distant.</p>
+<img src="panel.png" alt="LE-YOTO remote showing the Weave rhythm controls" style="width:100%;border-radius:10px">
+<p>The browser editor ships in the module. Open the synth panel in Schwung Remote to control it. A standalone Move benchmark measured 6,144 blocks with a maximum thread CPU time of 0.99 ms. Integrated host testing is still pending. <a href="https://github.com/elliotmross-max/LE-YOTO/blob/main/TESTS.md">Read test conditions</a>.</p></section><footer><a href="https://github.com/elliotmross-max/LE-YOTO/blob/main/MANUAL.md">PLAYER MANUAL ↗</a><a href="https://github.com/elliotmross-max/LE-YOTO#build-locally-on-macos">BUILD GUIDE ↗</a></footer>
 <script>
 const pad=document.querySelector('#pad'),x=document.querySelector('#x'),y=document.querySelector('#y'),dot=pad.querySelector('i')
 const slots=Array.from('ABCDEFGH',(letter,j)=>{
@@ -32,4 +41,27 @@ function move(e){const r=pad.getBoundingClientRect();x.value=9*(e.clientX-r.left
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);move(e)}
 pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))move(e)}
 x.oninput=y.oninput=paint;paint()
+let cycle=0
+const el=k=>document.getElementById(k)
+function rhythm(){
+ const [a,b,offset,walk]=['pa','pb','shift','walk'].map(k=>{const i=el(k);i.nextElementSibling.textContent=i.value;return +i.value})
+ const phase=offset+cycle*walk,mode=el('rule').value
+ const points=new Map()
+ function pulse(t,bit){const n=Math.round(t*1e5);points.set(n,(points.get(n)||0)|bit)}
+ for(let i=0;i<a;i++)pulse(i/a,1)
+ for(let i=0;i<b;i++)pulse((i+((phase*b/84%1)+1)%1)/b,2)
+ let svg='',hits=0
+ for(let i=0;i<=7;i++)svg+='<path stroke="#475147" d="M'+(60+94*i)+' 10v140"/>'
+ for(let i=0;i<3;i++)svg+='<text x="14" y="'+(36+i*50)+'">'+['A','B','Σ'][i]+'</text>'
+ for(let [t,bits] of points){
+  function dot(y,color,r){svg+='<circle cy="'+y+'" cx="'+(60+t*.00658)+'" r="'+r+'" fill="'+color+'"/>'}
+  if(bits&1)dot(30,'#ceff67',8)
+  if(bits&2)dot(80,'#ff996d',8)
+  if((mode==='Only'&&bits!==3)||(mode==='Hollow'&&bits===3))continue
+  hits++;dot(130,'#a2dedb',mode==='Accent'&&bits===3?12:6)
+ }
+ el('lanes').innerHTML=svg;el('hits').textContent='CYCLE '+(cycle+1)+' / '+hits+' HITS'
+}
+for(let key of ['pa','pb','shift','walk','rule'])el(key).oninput=rhythm
+el('advance').onclick=()=>{cycle++;rhythm()};el('reset').onclick=()=>{cycle=0;rhythm()};rhythm()
 </script></html>
