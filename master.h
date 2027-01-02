@@ -10,7 +10,7 @@ static void master_stage(Engine*e,float*l,float*r){
  Master*m=&e->out;float*p=e->main.p;
  if(!m->ready){for(int i=0;i<6;i++)m->sm[i]=p[SATURATE+i];m->ready=1;}
  if(!(e->tick&15)){
-  for(int i=0;i<6;i++)m->sm[i]+=.03f*(p[SATURATE+i]-m->sm[i]);
+  for(int i=0;i<6;i++)m->sm[i]+=.03f*(fminf(10,p[SATURATE+i]+(i==0?e->main.send[3]:i==2?e->main.send[2]:0))-m->sm[i]);
   float d=.1f*m->sm[0],bias=m->sm[1];
   m->drive=d;
   m->boost=clamp((d-.6f)*2.5f,0,1);

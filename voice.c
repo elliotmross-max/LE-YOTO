@@ -24,6 +24,7 @@ typedef struct {
  float smooth[COUNT],sg[8],pinsmooth[256],xy[2];
  int active,slots[8];
  int pn,notes[8];float phases[8][3],layers[8];
+ float send[4]; // variation offsets: spring, tape, parallel, drive
 } Voice;
 typedef struct {
  int ready,timing;
@@ -212,6 +213,38 @@ static void field(Voice*s,float*p,float*g,float*w){
   for(int j=6;j<8;j++)g[j]+=a*f[j+26]*.1f;
   for(int j=0;j<256;j++)w[j]+=a*weight[patches[id].pins[j]];
  }
+ // Each corner also has its own accent, none of which touches pitch.
+ float k[8];
+ for(int i=0;i<8;i++)k[i]=mix*fmaxf(0,1-fabsf(x-i%4))*(i<4?1-y:y);
+ p[WIDTH]+=8*k[0];             // A: wide
+ p[MORPH]+=3.5f*k[1];          // B: band-pass
+ p[FOLD]+=3*k[2];              // C: folded edge
+ p[POLES]+=7*k[3];p[CELL]+=3.5f*k[3]; // D: four-pole filter
+ p[LFO_DEPTH]+=6*k[4];p[LFO_RATE]+=2*k[4]; // E: moving filter
+ s->send[1]=5*k[5];            // F: tape echo
+ s->send[0]=6*k[6];            // G: spring
+ s->send[2]=7*k[7];s->send[3]=2.5f*k[7]; // H: harmonics and drive
+ const int accent[]={WIDTH,MORPH,FOLD,POLES,CELL,LFO_DEPTH,LFO_RATE};
+ for(unsigned j=0;j<sizeof accent/sizeof *accent;j++)p[accent[j]]=fminf(10,p[accent[j]]);
+ // Pitch stays with the base sound: tuning, FM, keyboard tracking and every
+ // route into an oscillator's pitch (columns 8 to 10).
+ p[TUNE1]=s->p[TUNE1];p[TUNE2]=s->p[TUNE2];p[TUNE3]=s->p[TUNE3];
+ p[FM]=s->p[FM];p[SWEEP]=s->p[SWEEP];
+ // Once any variation is in, those routes are off, so the note plays as tuned.
+ // A hard switch, because fading a pitch route would itself be a glide.
+ for(int row=0;row<16;row++)for(int col=8;col<=10;col++)
+  w[row*16+col]=row!=7&&mix>.02f?0:weight[s->pins[row*16+col]];
+ // A resonant peak sweeping with the morph sounds like a pitch glide.
+ p[RESPONSE]=fminf(p[RESPONSE],fmaxf(s->p[RESPONSE],6));
+ // An oscillator that ignores the keyboard is a drone or a modulator in the
+ // base sound. Keep it that way so the morph cannot bring up a stray pitch.
+ static const int rowsOf[3][2]={{2,2},{3,3},{4,5}};
+ for(int j=0;j<3;j++)if(!s->pins[120+j]){
+  for(int n=1;n<4;n++)p[4*j+n]=s->p[4*j+n];
+  p[DRY1+j]=s->p[DRY1+j];p[FILTERED1+j]=s->p[FILTERED1+j];
+  for(int row=rowsOf[j][0];row<=rowsOf[j][1];row++)for(int col=0;col<16;col++)
+   if(col<8||col>10)w[row*16+col]=weight[s->pins[row*16+col]];
+ }
 }
 static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float alpha){
  float p[COUNT],step[8][3],*gain=s->sg,*pins=s->pinsmooth;
@@ -219,6 +252,8 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
  for(int j=0;j<8;j++)gain[j]+=alpha*(tg[j]-gain[j]);
  for(int j=0;j<256;j++)pins[j]+=alpha*(tw[j]-pins[j]);
  for(int j=VOICES;j<=WAVE3;j++)p[j]=target[j];
+ p[TUNE1]=s->smooth[TUNE1]=target[TUNE1];p[TUNE2]=s->smooth[TUNE2]=target[TUNE2];p[TUNE3]=s->smooth[TUNE3]=target[TUNE3];
+ for(int row=0;row<16;row++)for(int col=8;col<=10;col++)pins[row*16+col]=tw[row*16+col];
  int dest[]={SHAPE1,SHAPE2,SHAPE3,VOLUME,RING,NOISE,SPRING,RESPONSE,TUNE1,TUNE2,TUNE3,DECAY,MIX,CUTOFF};
  for(int j=0;j<14;j++){
   float x=pins[224+j]*(gain[6]*(p[STICK_X]-5))+pins[240+j]*(gain[7]*(p[STICK_Y]-5));

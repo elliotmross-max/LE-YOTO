@@ -13,7 +13,7 @@ static void returns(Engine*e,float*l,float*r){
  unsigned t=e->tick++;
  float *p=e->main.p,*f=e->fx,*rot=e->rot;
  for(int j=0;j<8;j++){
-  f[j]+=.002f*(p[DRIVE+j]-f[j]);
+  f[j]+=.002f*(fminf(10,p[DRIVE+j]+(j==2?e->main.send[0]:j==4?e->main.send[1]:0))-f[j]);
   rot[j]+=.002f*(p[ROTARY+j]-rot[j]);
  }
  float pair[2]={*l,*r};

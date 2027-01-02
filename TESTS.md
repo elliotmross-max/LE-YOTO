@@ -1,5 +1,9 @@
 # Performance notes • 0.7.0
 
+## Variation morph (0.7.1)
+
+The native check confirms that tuning, FM amount and keyboard tracking equal the base sound at every corner, and that no other route reaches oscillator pitch while a variation is engaged. Across 100 personal-bank sounds and all eight pulls, none of 800 morphs fell near silent and 703 changed level or brightness by more than 2 dB.
+
 ## Output stage, off-device
 
 Measured on a Linux x86 machine with test tones and the public or a personal bank, not on Move.

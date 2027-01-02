@@ -1,4 +1,4 @@
-# LE-YOTO • 0.7.0 player manual
+# LE-YOTO • 0.7.1 player manual
 
 ## First sound
 
@@ -10,7 +10,7 @@ Move and Schwung Remote share **48 controls on six pages**. Preset browsing and 
 |---|---|---|---|---|---|---|---|---|
 | Voice | Voices | Wave 1 | Wave 2 | Wave 3 | Cutoff | Response | Attack | Decay |
 | Variations | A | B | C | D | E | F | G | H |
-| Arpeggiator | Hold | Arp | Order | Rate | Octaves | Gate | Swing | Glide |
+| Arpeggiator | Hold | Arp | Order | Rate | Octaves | Gate | Swing | Morph Time |
 | Rhythm | Clock | Meter | Pulse A | Pulse B | Offset | Walk | Meet | Stride |
 | Master | Drive | Bias | Parallel | Squash | Timing | Big Air | Poles | Cabinet |
 | Returns | Tank | Tape | Feedback | Rotary | Speed | Scanner | Intensity | Volume |
@@ -45,7 +45,7 @@ The public build ships 800 original programs, 40 in each of 20 categories, from 
 - **Pulse A** sets 1–16 hits per cycle. **Pulse B** sets 0–16. Zero disables B. **Offset** moves B by ±12 clock ticks. **Walk** adds up to ±6 ticks per cycle. Each tick lasts 1/24 of a quarter note. The phase wraps within B’s pulse spacing.
 - **Meet** handles simultaneous pulses. Merge triggers once. Hollow skips coincidences. Accent adds up to 32 velocity units. Only plays coincidences alone. Some settings intentionally produce silence.
 - **Stride** advances 1–8 pitch positions after B fires. It also applies to a merged hit. Try 3 with four held notes.
-- **Order** offers Up, Down, Up down, Played and Random. **Octaves** spans 1–4. **Gate** sets note-on length from 5% to 95% of a pulse interval. Envelope release can linger after note-off. **Swing** delays alternate hits. **Glide** smooths patch changes and XY movement, with a 12–812 ms time constant.
+- **Order** offers Up, Down, Up down, Played and Random. **Octaves** spans 1–4. **Gate** sets note-on length from 5% to 95% of a pulse interval. Envelope release can linger after note-off. **Swing** delays alternate hits. **Morph Time** sets how fast tone changes during preset changes and XY movement, with a 12–812 ms time constant. Pitch never slides.
 
 ## Voice and variations
 
@@ -53,7 +53,9 @@ MONO follows the most recent held key. DUO plays two independent voices. PARA sh
 
 Each oscillator offers its preset blend and 65 additional waves. A new waveform uses the existing oscillator level, so it can be silent if the patch disables that oscillator. Cutoff and Response affect the filter path. Attack and Decay shape the envelope path. Routing, waveform levels and other internal settings come from the patch bank.
 
-Each preset seeds eight different sound slots. The top row is A–D and the bottom row E–H. Turn one pull to 10 to reach its sound. Multiple pulls aim the cursor between slots. Up to four neighbors contribute at each location. The remote XY pad writes the same eight controls. Lower all eight to return to the base patch. Selecting a preset assigns another group.
+Each preset seeds eight different sound slots. The top row is A–D and the bottom row E–H. Turn one pull to 10 to reach its sound. Multiple pulls aim the cursor between slots. Up to four neighbors contribute at each location. The remote XY pad writes the same eight controls. Lower all eight to return to the base patch.
+
+A variation changes tone, envelope, movement and effects, never pitch. Tuning and keyboard tracking stay with the base sound, and as soon as any pull is raised, routes into oscillator pitch (vibrato, sirens, envelope sweeps) switch off. An oscillator that ignores the keyboard keeps its base level. Each letter also has its own accent: A width, B band-pass, C fold, D four-pole filter, E filter movement, F tape echo, G spring, H harmonics and drive. Selecting a preset assigns another group.
 
 Program 000 is silent initialization. Programs 001–800 are the sound bank. Programs 801–805 are test sounds. A build writes a presets.csv that maps names to IDs (public/presets.csv for the public bank). Saved states from 0.4 load with neutral circuit additions. The current interface replaces the earlier manual matrix editor with preset routing and the variation field.
 
