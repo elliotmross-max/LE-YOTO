@@ -69,6 +69,7 @@ meta.append(dict(key='big_air',name='Big Air',type='enum',options=['Off','Big','
 internal=meta
 catalog={m['key']:m for m in internal}
 catalog['glide']['name']='Morph Time'
+for letter,name in zip('abcdefgh',['Shape','Dark','Focus','Contour','Pulse','Stack','Grit','Space']):catalog['slot_'+letter]['name']=name
 catalog['voices']['extra_keys']=['slot_name_'+j for j in 'abcdefgh']
 pages=[
  ('Voice','voices wave1 wave2 wave3 cutoff response attack decay'),

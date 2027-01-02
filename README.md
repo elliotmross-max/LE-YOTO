@@ -4,7 +4,7 @@ An eight-voice matrix synth for Ableton Move running Schwung. Latch a chord, wea
 
 [Interactive guide](https://elliotmross-max.github.io/LE-YOTO/) · [Manual](MANUAL.md) · [Measurements](TESTS.md)
 
-## 0.7.1 · Experimental
+## 0.8.0 · Experimental
 
 Six pages of eight controls cover Voice, Variations, Arpeggiator, Rhythm, Master and Returns. The remote editor is laid out for iPad portrait, landscape and Split View as well as desktop. The 0.5.0 DSP was benchmarked on Move in isolation. The 0.7.0 output stage has not been timed on Move.
 

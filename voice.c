@@ -13,6 +13,7 @@
 #endif
 #include "shapes.h"
 #define SR 44100
+#include "macros.h"
 typedef struct {
  float p[COUNT],phase[3],motion,wand,layer,history[512],env,low,band,noise,tail[4096],velocity;
  unsigned rng,pos,timer;
@@ -24,7 +25,8 @@ typedef struct {
  float smooth[COUNT],sg[8],pinsmooth[256],xy[2];
  int active,slots[8];
  int pn,notes[8];float phases[8][3],layers[8];
- float send[4]; // variation offsets: spring, tape, parallel, drive
+ float send[4]; // macro offsets: spring, tape, parallel, drive
+ float scan,swell,pulse;Svf dark[2],focus[2];
 } Voice;
 typedef struct {
  int ready,timing;
@@ -101,7 +103,7 @@ static void silence(Engine*e){
  memset(e->voices,0,sizeof(*e)-offsetof(Engine,voices));
 }
 static void start(Voice*s,int note,int vel){
- s->note=note;s->velocity=vel/100.f;s->gate=1;s->stage=1;s->timer=0;
+ s->note=note;s->velocity=vel/100.f;s->gate=1;s->stage=1;s->timer=0;s->swell*=.15f;
 }
 static void dispatch(void*v,const uint8_t*m,int n,int src){
  if(n<3||m[1]>127)return;
@@ -158,7 +160,7 @@ static float wave(int j,float ph,float shape,int bank){
  float x=lookup(waves[j][k][bank],ph);
  return x+(a-k)*(lookup(waves[j][k+1][bank],ph)-x);
 }
-static float osc(float*phase,float*params,int i,float step,int bank){
+static float osc(float*phase,float*params,int i,float step,int bank,float scan){
  float *p=params+4*i,ph=phase[i];
  float x=0;
  int shape=(int)params[WAVE1+i];
@@ -171,80 +173,47 @@ static float osc(float*phase,float*params,int i,float step,int bank){
   if(p[3]!=0)x+=p[3]*wave(i*2+1,ph,p[1],bank);
   x/=6;
  }
+ if(scan>.001f){
+  float pos=1+scan*31,u=ph*512;int a=(int)pos,k=(int)u;
+  const int16_t*t0=shapes[a-1][bank],*t1=shapes[a<32?a:31][bank];
+  float y0=t0[k]+(u-k)*(t0[k+1]-t0[k]),y1=t1[k]+(u-k)*(t1[k+1]-t1[k]);
+  float y=(y0+(pos-a)*(y1-y0))*(p[2]+p[3])*(.055f/32768);
+  x+=fminf(1,scan*4)*(y-x);
+ }
  ph+=step;phase[i]=ph-floorf(ph);return x;
 }
-// Seeded A-D / E-H field. One voice with interpolated controls and routing.
-static void deal(Voice*s){
- unsigned z=1u+s->preset*1001u+(unsigned)roundf(s->p[SHUFFLE]*100);
- for(int j=0;j<8;j++){
-  int unique;
-  do{
-   z^=z<<13;z^=z>>17;z^=z<<5;
-   s->slots[j]=1+z%800;unique=s->slots[j]!=s->preset;
-   for(int k=0;k<j;k++)if(s->slots[k]==s->slots[j])unique=0;
-  }while(!unique);
- }
-}
+// Macro knobs: the few things that live outside the voice output.
 static void field(Voice*s,float*p,float*g,float*w){
- deal(s);
- float x=0,y=0,total=0;
- for(int i=0;i<8;i++){
-  float a=s->p[SLOT_A+i]*.1f;
-  x+=a*(i%4);y+=a*(i/4);total+=a;
- }
- float rest=1-fminf(1,total);
- x=(x+rest*s->p[FIELD_X]/3)/fmaxf(1,total);
- y=(y+rest*s->p[FIELD_Y]*.1f)/fmaxf(1,total);
- s->xy[0]=x;s->xy[1]=y;
- float mix=1-rest*(1-s->p[AMOUNT]*.1f);
  memcpy(p,s->p,sizeof s->p);
- for(int j=0;j<=MIX;j++)p[j]*=1-mix;
- for(int j=0;j<8;j++)g[j]=s->gain[j]*(1-mix);
- for(int j=0;j<256;j++)w[j]=weight[s->pins[j]]*(1-mix);
- for(int i=0;i<8;i++){
-  float a=mix*fmaxf(0,1-fabsf(x-i%4))*(i<4?1-y:y);
-  if(a<=0)continue;
-  int id=s->slots[i];const float*f=patches[id].v;
-  for(int j=0;j<17;j++)p[j]+=a*f[j];
-  p[VOLUME]+=a*f[17];
-  for(int j=0;j<6;j++)p[ATTACK+j]+=a*f[j+18];
-  for(int j=0;j<5;j++)g[j]+=a*f[j+24]*.1f;
-  g[5]+=a*.32f*powf(10,f[31]/20);
-  for(int j=6;j<8;j++)g[j]+=a*f[j+26]*.1f;
-  for(int j=0;j<256;j++)w[j]+=a*weight[patches[id].pins[j]];
- }
- // Each corner also has its own accent, none of which touches pitch.
- float k[8];
- for(int i=0;i<8;i++)k[i]=mix*fmaxf(0,1-fabsf(x-i%4))*(i<4?1-y:y);
- p[WIDTH]+=8*k[0];             // A: wide
- p[MORPH]+=3.5f*k[1];          // B: band-pass
- p[FOLD]+=3*k[2];              // C: folded edge
- p[POLES]+=7*k[3];p[CELL]+=3.5f*k[3]; // D: four-pole filter
- p[LFO_DEPTH]+=6*k[4];p[LFO_RATE]+=2*k[4]; // E: moving filter
- s->send[1]=5*k[5];            // F: tape echo
- s->send[0]=6*k[6];            // G: spring
- s->send[2]=7*k[7];s->send[3]=2.5f*k[7]; // H: harmonics and drive
- const int accent[]={WIDTH,MORPH,FOLD,POLES,CELL,LFO_DEPTH,LFO_RATE};
- for(unsigned j=0;j<sizeof accent/sizeof *accent;j++)p[accent[j]]=fminf(10,p[accent[j]]);
- // Pitch stays with the base sound: tuning, FM, keyboard tracking and every
- // route into an oscillator's pitch (columns 8 to 10).
- p[TUNE1]=s->p[TUNE1];p[TUNE2]=s->p[TUNE2];p[TUNE3]=s->p[TUNE3];
- p[FM]=s->p[FM];p[SWEEP]=s->p[SWEEP];
- // Once any variation is in, those routes are off, so the note plays as tuned.
- // A hard switch, because fading a pitch route would itself be a glide.
- for(int row=0;row<16;row++)for(int col=8;col<=10;col++)
-  w[row*16+col]=row!=7&&mix>.02f?0:weight[s->pins[row*16+col]];
- // A resonant peak sweeping with the morph sounds like a pitch glide.
- p[RESPONSE]=fminf(p[RESPONSE],fmaxf(s->p[RESPONSE],6));
- // An oscillator that ignores the keyboard is a drone or a modulator in the
- // base sound. Keep it that way so the morph cannot bring up a stray pitch.
- static const int rowsOf[3][2]={{2,2},{3,3},{4,5}};
- for(int j=0;j<3;j++)if(!s->pins[120+j]){
-  for(int n=1;n<4;n++)p[4*j+n]=s->p[4*j+n];
-  p[DRY1+j]=s->p[DRY1+j];p[FILTERED1+j]=s->p[FILTERED1+j];
-  for(int row=rowsOf[j][0];row<=rowsOf[j][1];row++)for(int col=0;col<16;col++)
-   if(col<8||col>10)w[row*16+col]=weight[s->pins[row*16+col]];
- }
+ memcpy(g,s->gain,sizeof s->gain);
+ for(int j=0;j<256;j++)w[j]=weight[s->pins[j]];
+ float k[8];for(int i=0;i<8;i++)k[i]=.1f*s->p[SLOT_A+i];
+ // Each knob also sweeps the instrument's own controls, from wherever the sound has them.
+ #define UP(i,x) p[i]=clamp(p[i]+(x),0,10)
+ #define TURN(i,x) p[i]=10-fabsf(fmodf(p[i]+(x),20)-10)
+ // Shape: waveshapes and the balance between waveforms.
+ TURN(SHAPE1,7*k[0]);TURN(SHAPE2,11*k[0]);TURN(SHAPE3,15*k[0]);
+ UP(SQUARE2,3*k[0]);UP(TRIANGLE3,3*k[0]);p[SINE]*=1-.6f*k[0];
+ // Dark and Focus bring the oscillators into the filter, then work its controls.
+ float into=fminf(1,1.5f*fmaxf(k[1],k[2]));
+ for(int i=0;i<3;i++){UP(FILTERED1+i,into*fmaxf(0,p[DRY1+i]-p[FILTERED1+i]));p[DRY1+i]*=1-.8f*into;}
+ UP(CUTOFF,-3.5f*k[1]+2*k[2]);UP(POLES,5*k[1]);UP(CELL,3*k[1]);UP(COLOUR,-4*k[1]);
+ UP(RESPONSE,7*k[2]);UP(MORPH,8*k[2]);UP(OTA,5*k[2]);UP(LFO_DEPTH,3*k[2]);
+ // Contour: the envelope.
+ UP(ATTACK,3*k[3]);UP(DECAY,4.5f*k[3]);UP(HOLD,3*k[3]);UP(SPRING,2*k[3]);
+ // Pulse: the low-frequency oscillator and drift.
+ UP(LFO_DEPTH,7*k[4]);UP(LFO_RATE,5*k[4]);UP(DRIFT,3*k[4]);
+ // Stack: extra octaves, a fifth and the other oscillators' levels.
+ UP(SUB,7*k[5]);UP(FIFTH,8*clamp(2*k[5]-.8f,0,1));
+ UP(SQUARE3,4*k[5]);UP(TRIANGLE2,4*k[5]);
+ // Grit: folding, ring modulation and noise.
+ UP(FOLD,8*k[6]);UP(RING,6*k[6]);UP(NOISE,3*k[6]);UP(DRYNOISE,3*k[6]);
+ // Space: width and the spring mix.
+ UP(WIDTH,10*k[7]);UP(MIX,5*k[7]);UP(SPRING,6*k[7]);
+ #undef UP
+ #undef TURN
+ s->send[0]=7*k[7];s->send[1]=5*clamp(2*k[7]-.6f,0,1);
+ s->send[2]=4*k[6];s->send[3]=2*k[6];
 }
 static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float alpha){
  float p[COUNT],step[8][3],*gain=s->sg,*pins=s->pinsmooth;
@@ -284,6 +253,14 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
  float g=0,rate=6.2831853f*.03f*exp2f(.9f*p[LFO_RATE])/SR;
 
  s->wand=fmodf(s->wand+n*.000023f,6.2831853f);
+ float mk[8];for(int j=0;j<8;j++)mk[j]=.1f*p[SLOT_A+j];
+ // Dark: low-pass from fully open down to about 150 Hz, following the keyboard.
+ float track=exp2f((s->note-60)/24.f);
+ float darkG=tanf(3.14159265f*fminf(16000,16000*exp2f(-5.6f*mk[1])*track)/SR);
+ // Focus: resonant band that climbs through the vowel range.
+ float focusG=tanf(3.14159265f*280*exp2f(3.2f*mk[2])/SR);
+ float swellUp=1/(SR*(.004f+1.6f*mk[3]*mk[3]));
+ float pulseStep=(2+7*mk[4])/SR;
  for(int i=0;i<n;i++){
   float bus[16]={0},x[4]={0};
   for(int r=0;r<s->count;r++){
@@ -300,14 +277,19 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
   float tri=0,extra=0;
   for(int h=0;h<voices;h++){
    float*ph=s->pn?s->phases[h]:s->phase;
-   float y=osc(ph,p,1,clamp(step[h][1]*(1+bus[9]),0,.48f),bank[h][1]);
+   float y=osc(ph,p,1,clamp(step[h][1]*(1+bus[9]),0,.48f),bank[h][1],mk[0]);
    x[1]+=scale*y;
-   float old=ph[2],z=osc(ph,p,2,clamp(step[h][2]*(1+bus[10]),0,.48f),bank[h][2]);
+   float old=ph[2],z=osc(ph,p,2,clamp(step[h][2]*(1+bus[10]),0,.48f),bank[h][2],mk[0]);
    x[2]+=scale*z;
    tri+=scale*(p[WAVE3]?z*p[TRIANGLE3]/fmaxf(.001f,p[TRIANGLE3]+p[SQUARE3]):p[TRIANGLE3]*wave(5,old,p[SHAPE3],bank[h][2])/6);
-   x[0]+=scale*osc(ph,p,0,clamp(step[h][0]*(1+bus[8]+p[FM]*y),0,.48f),bank[h][0]);
+   x[0]+=scale*osc(ph,p,0,clamp(step[h][0]*(1+bus[8]+p[FM]*y),0,.48f),bank[h][0],mk[0]);
    float *layer=s->pn?s->layers+h:&s->layer;
    *layer+=roots[h];if(*layer>=1)*layer-=1;
+   if(mk[5]>.001f){
+    float a=6.2831853f**layer;
+    extra+=scale*.2f*s->env*s->velocity*(fminf(1,mk[5]*3)*sat(2.5f*sinf(a))
+      +.7f*clamp(mk[5]*3-1,0,1)*sinf(3*a)+.55f*clamp(mk[5]*3-2,0,1)*sinf(4*a));
+   }
    if(p[SUB]||p[FIFTH])extra+=scale*.024f*s->env*s->velocity*(p[SUB]*sinf(6.2831853f**layer)+p[FIFTH]*sinf(18.849556f**layer));
   }
   s->rng=1664525u*s->rng+1013904223u;
@@ -364,6 +346,11 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
   s->prev[13]=(a+r)*.05f*clamp(p[MIX]+5*bus[12],0,10);
   s->history[t&511]=.5f*(bus[0]+bus[2])+extra;
   float side=.045f*p[WIDTH]*s->history[(t+512-397)&511];
+  // Contour swells each note in; Pulse moves level and position.
+  if(s->gate)s->swell+=swellUp*(1.3f-s->swell);
+  s->swell=fminf(1,s->swell);
+  s->pulse+=pulseStep;if(s->pulse>=1)s->pulse-=1;
+  float wob=sinf(6.2831853f*s->pulse),wob2=cosf(6.2831853f*s->pulse);
   for(int c=0;c<2;c++){
    float z=clamp(bus[c*2]*(1+bus[14+c]),-2,2);
    s->prev[c]=z;
@@ -374,6 +361,23 @@ static void chunk(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw,float
     z+=(folded-z)*p[FOLD]*.1f;
    }
    z*=p[VOLUME]*.125f;
+   // Grit: wavefolding plus breath noise that follows the envelope.
+   if(mk[6]>.001f){
+    float d=z*(1+9*mk[6]),folded=1-fabsf(d-4*floorf((d+1)*.25f)-1);
+    z+=mk[6]*(folded*.42f-z)+.07f*mk[6]*mk[6]*white*s->env*s->velocity;
+   }
+   float lo,bp;
+   if(mk[1]>.001f){
+    svf(&s->dark[c],z,darkG,1.1f,&lo,&bp);
+    z+=fminf(1,mk[1]*5)*(lo*(1+.5f*mk[1])-z);
+   }
+   if(mk[2]>.001f){
+    svf(&s->focus[c],z,focusG,.28f,&lo,&bp);
+    z+=mk[2]*(bp*.75f-z*.75f);
+   }
+   if(mk[1]+mk[2]>.001f)z*=1+1.4f*mk[1]*mk[1]+9*mk[2]*mk[2]; // level makeup
+   if(mk[3]>.001f)z*=1-fminf(1,mk[3]*4)*(1-s->swell);
+   if(mk[4]>.001f)z*=(1-.5f*mk[4]*(1+wob))*(1+.6f*mk[4]*(c?-wob2:wob2));
    if(fabsf(z)>.8f)z=copysignf(.8f+.19f*tanhf((fabsf(z)-.8f)/.19f),z);
    out[2*i+c]=lrintf(32767*z);
   }
@@ -393,7 +397,7 @@ static void single(Voice*s,int16_t*out,int n,float*target,float*tg,float*tw){
 #include "arp.h"
 static int get(void*v,const char*k,char*b,int n){
  Voice*s=v;const char*str=NULL;
- if(!strncmp(k,"slot_name_",10)&&k[10]>='a'&&k[10]<='h'){deal(s);return snprintf(b,n,"%s",patches[s->slots[k[10]-'a']].name);}
+ if(!strncmp(k,"slot_name_",10)&&k[10]>='a'&&k[10]<='h')return snprintf(b,n,"%s",macroNames[k[10]-'a']);
  if(!strcmp(k,"preset"))return snprintf(b,n,"%d",s->preset);
  if(!strcmp(k,"preset_count"))return snprintf(b,n,"806");
  if(!strcmp(k,"preset_name"))return snprintf(b,n,"%s",s->preset<=800?patches[s->preset].name:names[s->preset-801]);

@@ -21,14 +21,8 @@ int main(){
  for(int i=0;i<8;i++){
   float p[COUNT],g[8],w[256];
   s->p[SLOT_A+i]=10;field(s,p,g,w);
-  int id=s->slots[i];
-  assert(s->pins[120]?p[SINE]==patches[id].v[2]:p[SINE]==s->p[SINE]);
   assert(p[TUNE1]==s->p[TUNE1]&&p[TUNE2]==s->p[TUNE2]&&p[TUNE3]==s->p[TUNE3]&&p[FM]==s->p[FM]);
-  for(int j=0;j<256;j++){
-   int col=j&15,row=j>>4;
-   if(col>=8&&col<=10)assert(w[j]==(row==7?weight[s->pins[j]]:0));
-   else if(row<2||row>5)assert(w[j]==weight[patches[id].pins[j]]);
-  }
+  for(int j=0;j<256;j++)assert(w[j]==weight[s->pins[j]]);
   s->p[SLOT_A+i]=0;
  }
  midi(s,(uint8_t[]){144,60,100},3,0);

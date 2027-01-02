@@ -1,4 +1,4 @@
-# LE-YOTO • 0.7.1 player manual
+# LE-YOTO • 0.8.0 player manual
 
 ## First sound
 
@@ -9,7 +9,7 @@ Move and Schwung Remote share **48 controls on six pages**. Preset browsing and 
 | Page | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
 | Voice | Voices | Wave 1 | Wave 2 | Wave 3 | Cutoff | Response | Attack | Decay |
-| Variations | A | B | C | D | E | F | G | H |
+| Variations | Shape | Dark | Focus | Contour | Pulse | Stack | Grit | Space |
 | Arpeggiator | Hold | Arp | Order | Rate | Octaves | Gate | Swing | Morph Time |
 | Rhythm | Clock | Meter | Pulse A | Pulse B | Offset | Walk | Meet | Stride |
 | Master | Drive | Bias | Parallel | Squash | Timing | Big Air | Poles | Cabinet |
@@ -53,9 +53,20 @@ MONO follows the most recent held key. DUO plays two independent voices. PARA sh
 
 Each oscillator offers its preset blend and 65 additional waves. A new waveform uses the existing oscillator level, so it can be silent if the patch disables that oscillator. Cutoff and Response affect the filter path. Attack and Decay shape the envelope path. Routing, waveform levels and other internal settings come from the patch bank.
 
-Each preset seeds eight different sound slots. The top row is A–D and the bottom row E–H. Turn one pull to 10 to reach its sound. Multiple pulls aim the cursor between slots. Up to four neighbors contribute at each location. The remote XY pad writes the same eight controls. Lower all eight to return to the base patch.
+The eight **Variations** knobs are macros. Each changes several things about the sound you are playing, in real time. At zero a knob does nothing.
 
-A variation changes tone, envelope, movement and effects, never pitch. Tuning and keyboard tracking stay with the base sound, and as soon as any pull is raised, routes into oscillator pitch (vibrato, sirens, envelope sweeps) switch off. An oscillator that ignores the keyboard keeps its base level. Each letter also has its own accent: A width, B band-pass, C fold, D four-pole filter, E filter movement, F tape echo, G spring, H harmonics and drive. Selecting a preset assigns another group.
+| Knob | Name | What it changes |
+|---|---|---|
+| A | Shape | Scans all three oscillators through 32 waveforms |
+| B | Dark | Closes a low-pass filter that follows the keyboard |
+| C | Focus | Pushes a resonant band up through the vowel range |
+| D | Contour | Swells each note in and lengthens the tail |
+| E | Pulse | Tremolo and left-right movement, faster as you turn |
+| F | Stack | Adds an octave below, then a fifth and an octave above |
+| G | Grit | Wavefolding, breath noise and extra drive |
+| H | Space | Stereo width, spring reverb, then tape echo |
+
+No knob bends or glides the pitch. Knobs combine, and the remote XY pad blends the four nearest. **Morph Time** sets how fast they respond. Selecting a preset resets them to zero.
 
 Program 000 is silent initialization. Programs 001–800 are the sound bank. Programs 801–805 are test sounds. A build writes a presets.csv that maps names to IDs (public/presets.csv for the public bank). Saved states from 0.4 load with neutral circuit additions. The current interface replaces the earlier manual matrix editor with preset routing and the variation field.
 

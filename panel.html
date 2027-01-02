@@ -82,7 +82,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;heigh
 <main><header><div class="row"><div id="rotor"></div><div><h1>LE-YOTO</h1><small>ORBITAL AUDIO · 05</small></div></div><output id="status">Waiting for Schwung</output><button id="panic">Panic</button></header>
 <div id="bank"><button id="prev" aria-label="Previous preset">◀</button><input id="preset" type="number" inputmode="numeric" min="0" max="805" value="1" aria-label="Preset number"><button id="next" aria-label="Next preset">▶</button><strong id="patch">—</strong><button id="latch">HOLD</button><button id="arp">ARP</button></div>
 
-<nav aria-label="Control pages"></nav><div id="workspace"><section id="field" hidden><div class="fieldhead"><h2>Variation field · A–H</h2><button id="base">Base sound</button></div><div class="screen"><div id="pad"><i id="dot"></i></div></div><p>Drag to blend. Tap Base sound to clear all eight pulls.</p></section>
+<nav aria-label="Control pages"></nav><div id="workspace"><section id="field" hidden><div class="fieldhead"><h2>Macro field · A–H</h2><button id="base">All off</button></div><div class="screen"><div id="pad"><i id="dot"></i></div></div><p>Drag to blend. Tap All off to clear all eight pulls.</p></section>
 <section><h2 id="title"></h2><div id="edit" class="grid"></div><p id="hint"></p></section></div>
 <small>STEREO · VALVE / SPRING / TAPE / ROTOR</small></main>
 <script src="/static/schwung-remote-api.js"></script>
@@ -108,7 +108,7 @@ meta.forEach(make)
 function load(id,page){$(id).replaceChildren(...page.knobs.map(k=>controls[k].label))}
 const hints=[
  'Choose the voice mode before latching a chord. Changing mode clears held notes.',
- 'Each letter pulls toward another sound plus its own accent: A wide, B band-pass, C fold, D four-pole, E movement, F echo, G spring, H drive. Pitch stays put.',
+ 'Shape scans waveforms. Dark closes a filter. Focus is a resonant band. Contour swells and lengthens. Pulse moves level. Stack adds octaves and a fifth. Grit folds. Space widens and echoes.',
  'HOLD keeps the chord. ARP plays it. Rate applies in Free and Move. Morph Time sets how fast tone changes.',
  'Weave uses two pulse counts per meter. Offset shifts B. Walk adds an offset each cycle. Move and Weave wait for transport.',
  'Drive is the tube pair, Bias its operating point, Parallel adds upper harmonics. Squash is a three-band FET compressor. Timing 4 to 6 are program dependent. Poles blends in a four-pole filter.',
