@@ -4,9 +4,9 @@ An eight-voice matrix synth for Ableton Move running Schwung. Latch a chord, wea
 
 [Interactive guide](https://elliotmross-max.github.io/LE-YOTO/) · [Manual](MANUAL.md) · [Measurements](TESTS.md)
 
-## 0.6.0 · Experimental
+## 0.7.0 · Experimental
 
-Six pages of eight controls cover Voice, Variations, Arpeggiator, Rhythm, Circuit and Returns. The remote editor is laid out for iPad portrait, landscape and Split View as well as desktop. The 0.5.0 DSP was benchmarked on Move in isolation. The 0.6.0 public build and live host integration remain unverified on hardware.
+Six pages of eight controls cover Voice, Variations, Arpeggiator, Rhythm, Master and Returns. The remote editor is laid out for iPad portrait, landscape and Split View as well as desktop. The 0.5.0 DSP was benchmarked on Move in isolation. The 0.7.0 output stage has not been timed on Move.
 
 ## Install
 
@@ -28,12 +28,12 @@ The audio path uses original behavioral models. These vintage parts and units ar
 | Oscillator tracking | MAT02 matched transistor pair | Shared warm-up with residual pitch tracking error |
 | Filter | SSM2040 | Four feedback-coupled filter cells and a saturating input |
 | Gain cell | CA3080 | Nonlinear current limiting before the envelope |
-| Preamp | Telefunken ECC803S | Asymmetric transfer curve, grid cutoff and AC coupling |
-| Output | GEC KT88 pair | Push-pull saturation, shared supply sag and transformer coloration |
+| Saturator | **Black Box HG-2** and **elysia phil's cascade** | Transformer, pentode and triode in series, parallel harmonics |
+| Compressor | **Drawmer 1973** | Three bands, soft knee, six timing settings, Big and Air |
 | Stereo spring | **AKG BX 20** | A quick response followed by a dense, warm tail |
 | Tape echo | **Watkins Shadow Echo** | Unevenly spaced repeats that darken and drift |
 | Stereo chorus | **Roland SDD-320 Dimension D** | A wider stereo image with subtle pitch movement |
-| Rotary cabinet | **Leslie Model 950** | The horn and bass drum changing speed at different rates |
+| Rotary cabinet | **Leslie Model 950** | 800 Hz split, Doppler horn and drum with separate inertia |
 
 ## Personal build with an imported bank
 

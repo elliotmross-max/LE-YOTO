@@ -21,7 +21,7 @@
     "Variations",
     "Arpeggiator",
     "Rhythm",
-    "Circuit",
+    "Master",
     "Returns",
     "",
     "Eight knobs each."
@@ -61,6 +61,20 @@
     "Glide smooths it.",
     "All at zero is the",
     "base sound."
+   ]
+  },
+  {
+   "title": "Master",
+   "lines": [
+    "Drive: tube",
+    "saturation.",
+    "Parallel adds",
+    "upper harmonics.",
+    "",
+    "Squash: 3-band",
+    "compressor.",
+    "Timing and Big Air",
+    "set its feel."
    ]
   },
   {

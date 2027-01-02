@@ -1,4 +1,4 @@
-# LE-YOTO • 0.6.0 player manual
+# LE-YOTO • 0.7.0 player manual
 
 ## First sound
 
@@ -12,7 +12,7 @@ Move and Schwung Remote share **48 controls on six pages**. Preset browsing and 
 | Variations | A | B | C | D | E | F | G | H |
 | Arpeggiator | Hold | Arp | Order | Rate | Octaves | Gate | Swing | Glide |
 | Rhythm | Clock | Meter | Pulse A | Pulse B | Offset | Walk | Meet | Stride |
-| Circuit | Heat | Poles | Triode | Power | Sag | Iron | Cabinet | Mic |
+| Master | Drive | Bias | Parallel | Squash | Timing | Big Air | Poles | Cabinet |
 | Returns | Tank | Tape | Feedback | Rotary | Speed | Scanner | Intensity | Volume |
 
 ## Remote editor on iPad and desktop
@@ -57,15 +57,32 @@ Each preset seeds eight different sound slots. The top row is A–D and the bott
 
 Program 000 is silent initialization. Programs 001–800 are the sound bank. Programs 801–805 are test sounds. A build writes a presets.csv that maps names to IDs (public/presets.csv for the public bank). Saved states from 0.4 load with neutral circuit additions. The current interface replaces the earlier manual matrix editor with preset routing and the variation field.
 
-## Circuit and returns
+## Master and returns
 
-**Heat** combines gradual warm-up drift with small tracking differences. **Poles** moves from the two-pole filter toward a four-stage feedback filter and increases input saturation. **Triode** adds gain-dependent compression before the envelope and asymmetric tube coloration before both sends.
+The signal runs through the returns, the rotary cabinet, the speaker cabinet, the saturator, the compressor and a limiter.
 
-**Tank** sends to a damped stereo spring network. **Tape** sends to three unevenly spaced echo heads. **Feedback** controls repeat persistence. **Scanner** selects Off, Chorus, Vibrato or Both. **Intensity** controls modulation. **Rotary** blends in the horn and drum. **Speed** switches between two target speeds with different acceleration for each rotor. **Volume** adjusts the voice mix feeding this path.
+**Drive** pushes a pentode and triode pair, with a transformer ahead of it. The level stays roughly matched as you turn it up, and above 6 a boost stage pushes more of the top end into the tubes. **Bias** sets the operating point: low is hotter and richer, high is darker and leaner. **Parallel** adds harmonics generated from the upper range alongside the main path. These follow the published behavior of the Black Box HG-2 and the elysia phil's cascade.
 
-After the returns, **Power** blends a push-pull output pair. **Sag** lets a loud chord briefly reduce gain across both channels. **Iron** saturates the low-frequency portion of the signal. **Cabinet** selects Direct, Combo, Open back or Studio. Direct bypasses the speaker and microphone. **Mic** moves from a close dynamic sound to a darker ribbon sound with greater distance and early reflections.
+**Squash** is a three-band FET compressor after the Drawmer 1973, with gentle 6 dB per octave splits near 190 Hz and 3.2 kHz. It has a soft knee and no ratio control, so it works harder as the level rises. One knob moves all three thresholds and adds makeup gain. At 0 it does not compress.
 
-Try Heat 4, Poles 6, Triode 5, Power 5, Sag 4, Iron 5, Open back and Mic 3. Bring up Tank 4 and Tape 3. To compare, select the same preset again.
+| Timing | Attack | Release |
+|---|---|---|
+| Snap | 0.4 ms | 80 ms |
+| Punch | 8 ms | 300 ms |
+| Smooth | 30 ms | 1 s |
+| Auto Fast, Auto Mid, Auto Slow | 2, 10, 40 ms | Program dependent |
+
+**Big Air** selects Off, Big, Air or Both. Big keeps deep bass out of the low detector. Air restores top end in proportion to how hard the high band is working.
+
+**Tank** sends to a damped stereo spring network. **Tape** sends to three unevenly spaced echo heads. **Feedback** controls repeat persistence. **Scanner** selects Off, Chorus, Vibrato or Both. **Intensity** controls modulation. **Volume** adjusts the voice level before the returns.
+
+**Rotary** blends in the rotating speaker: a mono tube amplifier, an 800 Hz split, a horn and a drum turning opposite ways, and two microphones. **Speed** picks chorale (horn 48 rpm, drum 40) or tremolo (about 400 and 340). The horn gets up to speed in about a second. The drum takes several.
+
+**Poles** moves from the two-pole filter toward a four-stage feedback filter. **Cabinet** selects Direct, Combo, Open back or Studio.
+
+The Heat, Triode, Power, Sag, Iron and Mic knobs from 0.6 are gone. Sets saved with them load with the new defaults.
+
+Try Drive 6, Parallel 4, Squash 6 with Auto Mid, and Rotary 8. Flip Speed while a chord is held.
 
 ## Test limits
 

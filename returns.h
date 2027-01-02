@@ -7,6 +7,8 @@ static float tap(float*b,unsigned mask,unsigned t,float delay){
 }
 static float wrap(float a){return a>6.2831853f?a-6.2831853f:a;}
 #include "circuit.h"
+#include "leslie.h"
+#include "master.h"
 static void returns(Engine*e,float*l,float*r){
  unsigned t=e->tick++;
  float *p=e->main.p,*f=e->fx,*rot=e->rot;
@@ -22,7 +24,7 @@ static void returns(Engine*e,float*l,float*r){
    pair[c]=a+(z-a)*f[0]*.1f;
   }
  }
- input_board(e,pair);
+ board_smooth(e);
  float send=(pair[0]+pair[1])*.5f;
  if(f[2]>.0001f)e->tankTail=SR*5;
  if(e->tankTail){e->tankTail--;
@@ -75,22 +77,10 @@ static void returns(Engine*e,float*l,float*r){
  }
  if(mode&1)for(int c=0;c<2;c++)pair[c]+=.047f*rot[7]*(e->last[c]-.7f*e->last[1-c]);
  }
- if(rot[0]<.0001f){*l=pair[0];*r=pair[1];output_board(e,l,r,t);return;}
- // Counter-rotating bass drum and horn with separate inertia.
- float hz=p[SPEED]>.5f?3+.6f*rot[3]:.3f+.11f*rot[2];
- float sum[2]={0};
- for(int c=0;c<2;c++)e->cross[c]+=.108f*(pair[c]-e->cross[c]);
- for(int j=0;j<2;j++){
-  e->rpm[j]+=((j?hz:.81f*hz)-e->rpm[j])/(SR*(.035f+rot[4]*(j?.055f:.14f)));
-  e->angle[j]=wrap(e->angle[j]+6.2831853f*e->rpm[j]/SR);
-  for(int c=0;c<2;c++){
-   float*buf=e->rotor[j][c];buf[t&1023]=j?pair[c]-e->cross[c]:e->cross[c];
-   float phase=(j?1:-1)*e->angle[j]+(c?1:-1)*.15f*rot[5];
-   sum[c]+=tap(buf,1023,t,55+(j?25:40)*sinf(phase))*(.85f+.29f*cosf(phase));
-  }
- }
- *l=pair[0]+.1f*rot[0]*(sum[0]-pair[0]);*r=pair[1]+.1f*rot[0]*(sum[1]-pair[1]);
- output_board(e,l,r,t);
+ if(rot[0]>.0001f)leslie(e,&pair[0],&pair[1],t);
+ cabinet(e,pair,t);
+ master_stage(e,&pair[0],&pair[1]);
+ *l=pair[0];*r=pair[1];
 }
 static void audio_block(void*v,int16_t*out,int n){
  Engine*e=v;Voice*s=&e->main;float target[COUNT],tg[8],tw[256];
@@ -119,8 +109,6 @@ static void audio_block(void*v,int16_t*out,int n){
    returns(e,&mix[2*i],&mix[2*i+1]);
    for(int c=0;c<2;c++){
     float z=mix[2*i+c];
-    // Leave headroom for reconstruction peaks and downstream processing.
-    if(fabsf(z)>.52f)z=copysignf(.52f+.18f*tanhf((fabsf(z)-.52f)/.18f),z);
     out[2*i+c]=lrintf(z*32767);
    }
   }

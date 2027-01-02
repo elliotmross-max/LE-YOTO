@@ -26,13 +26,20 @@ typedef struct {
  int pn,notes[8];float phases[8][3],layers[8];
 } Voice;
 typedef struct {
+ int ready,timing;
+ float sm[6],drive,boost,gp,a,za,k,comp,dark,fa,fr;
+ float core[2],pre[2],last[2],side[2],air[2],tone[2],dc[2],xlo[2],xhi[2],big[2];
+ float env[3],slow[3],want[3],gr[3],gain[3],open[2],dc2[2],limit,bq[2][2][2];
+} Master;
+typedef struct {
  Voice main,voices[8];
  unsigned age[8],serial,held[128],released[8];
  uint8_t velocity[128];
  float tape[65536],spring[4][4096],damping[4],lp[2],flutter,head,fx[8],allpass[4],last[2];
  float rotor[2][2][1024],scan[2][2048],angle[2],rpm[2],cross[2],lfo,rot[8];
  float board[MASTER-HEAT+5],charge,magnet[2],presenceLP[2],dc[2],flux[2];
- float cab[2][6],air[2][2048],cabMix[3];
+ float cab[2][6],air[2][2048],cabMix[3],les[6];
+ Master out;
  unsigned tick,tankTail,tapeTail;
  uint8_t down[128],chord[128],vel[128];
  int size,pressed,sounding,untilStep,untilOff;
@@ -357,10 +364,11 @@ static int get(void*v,const char*k,char*b,int n){
  if(!strcmp(k,"preset_name"))return snprintf(b,n,"%s",s->preset<=800?patches[s->preset].name:names[s->preset-801]);
  if(!strcmp(k,"state")){
   if(n<VOICES*4+128+5+2*(COUNT-VOICES)+1)return -1;
-  int len=snprintf(b,n,"S5%03d",s->preset);
+  int len=snprintf(b,n,"S6%03d",s->preset);
   for(int i=0;i<VOICES;i++)len+=snprintf(b+len,n-len,"%04d",(int)roundf(s->p[i]*100));
   for(int i=VOICES;i<CLOCK;i++)len+=snprintf(b+len,n-len,"%02x",(int)roundf(s->p[i]*(i<DRIVE?1:10)));
-  for(int i=CLOCK;i<COUNT;i++)len+=snprintf(b+len,n-len,"%02x",(int)s->p[i]+32);
+  for(int i=CLOCK;i<SATURATE;i++)len+=snprintf(b+len,n-len,"%02x",(int)s->p[i]+32);
+  for(int i=SATURATE;i<COUNT;i++)len+=snprintf(b+len,n-len,"%02x",(int)roundf(s->p[i]*10));
   for(int i=0;i<256;i+=2)b[len++]="0123456789abcdef"[4*s->pins[i]+s->pins[i+1]];
   b[len]=0;return len;
  }
@@ -377,14 +385,15 @@ static int get(void*v,const char*k,char*b,int n){
 }
 static void set(void*v,const char*k,const char*x){
  Voice*s=v;
- if(!strcmp(k,"preset")){int mode=s->p[VOICES];float perf[COUNT-LATCH];
+ if(!strcmp(k,"preset")){int mode=s->p[VOICES];float perf[SATURATE-LATCH];
   memcpy(perf,s->p+LATCH,sizeof perf);preset(s,atoi(x));s->p[VOICES]=mode;
   memcpy(s->p+LATCH,perf,sizeof perf);return;}
  if(!strcmp(k,"state")){
-  int legacy=!strncmp(x,"S2",2),num=legacy?MORPH:COUNT;
+  int legacy=!strncmp(x,"S2",2),num=legacy?MORPH:SATURATE;
   int off=legacy?3:5;
-  int v5=!strncmp(x,"S5",2),modern=v5||!strncmp(x,"S4",2);if(!legacy)num=VOICES;
-  if(strlen(x)!=off+num*4+(v5?128+2*(COUNT-VOICES):modern?168:256)||(!modern&&!legacy&&strncmp(x,"S3",2)))return;
+  int v6=!strncmp(x,"S6",2),v5=v6||!strncmp(x,"S5",2),modern=v5||!strncmp(x,"S4",2);if(!legacy)num=VOICES;
+  int extra=v6?2*(COUNT-SATURATE):0;
+  if(strlen(x)!=off+num*4+(v5?128+2*(SATURATE-VOICES)+extra:modern?168:256)||(!modern&&!legacy&&strncmp(x,"S3",2)))return;
   int id=0;for(int j=2;j<off;j++){if(x[j]<'0'||x[j]>'9')return;id=id*10+x[j]-'0';}
   if(legacy)id+=801;
   if(id>=806)return;
@@ -397,7 +406,7 @@ static void set(void*v,const char*k,const char*x){
    if((i==ROW||i==COLUMN)&&(a<100||a>1600||a%100))return;
    p[i]=a*.01f;
   }
-  if(modern)for(int i=VOICES;i<(v5?COUNT:HEAT);i++){
+  if(modern)for(int i=VOICES;i<(v5?SATURATE:HEAT);i++){
    int val=0;
    for(int j=0;j<2;j++){char c=*t++;int d=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;if(d<0)return;val=16*val+d;}
    if(i>=CLOCK){val-=32;if(val<rhythmMin[i-CLOCK]||val>rhythmMax[i-CLOCK])return;p[i]=val;continue;}
@@ -405,6 +414,14 @@ static void set(void*v,const char*k,const char*x){
    if(i>=LATCH&&i<=OCTAVES&&(val%10||val>10*perfMax[i-LATCH]||(i==OCTAVES&&val<10)))return;
    p[i]=val/(i<DRIVE?1.f:10.f);
   }
+  if(v6)for(int i=SATURATE;i<COUNT;i++){
+   int val=0;
+   for(int j=0;j<2;j++){char c=*t++;int d=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;if(d<0)return;val=16*val+d;}
+   if(val>(i==TIMING?50:i==BIG_AIR?30:100))return;
+   p[i]=val/10.f;
+  }
+  // Controls that are no longer on the surface must not stay stuck on.
+  if(!v6)p[HEAT]=p[TRACKING]=p[TRIODE]=p[OTA]=0;
   char unpacked[257];
   if(modern){
    for(int i=0;i<128;i++){
@@ -433,6 +450,12 @@ static void set(void*v,const char*k,const char*x){
   if(i==HEAT)s->p[TRACKING]=.6f*clamp(f,0,10);
   if(i==POLES)s->p[CELL]=.5f*clamp(f,0,10);
   if(i==TRIODE)s->p[OTA]=.35f*clamp(f,0,10);
+  if(i==TIMING||i==BIG_AIR){
+   static const char*a[]={"Snap","Punch","Smooth","Auto Fast","Auto Mid","Auto Slow"},*b[]={"Off","Big","Air","Both"};
+   for(int j=0;j<(i==TIMING?6:4);j++)if(!strcmp(x,i==TIMING?a[j]:b[j]))f=j;
+   s->p[i]=roundf(clamp(f,0,i==TIMING?5:3));return;
+  }
+  if(i>=SATURATE){s->p[i]=clamp(f,0,10);return;}
   if(i==MIC){s->p[DISTANCE]=.65f*clamp(f,0,10);s->p[ROOM]=.6f*clamp(f,0,10);}
   if(i>=CLOCK){rhythm_set(v,i,f,x);return;}
   if(i>=LATCH){

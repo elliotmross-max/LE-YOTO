@@ -2,7 +2,7 @@
  "id": "le-yoto",
  "name": "LE-YOTO",
  "abbrev": "LY",
- "version": "0.6.0",
+ "version": "0.7.0",
  "description": "Eight-voice matrix synth with hold, polyrhythmic arp and valve-era returns",
  "dsp": "dsp.so",
  "api_version": 2,

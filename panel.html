@@ -111,8 +111,8 @@ const hints=[
  'The eight knobs pull the cursor toward the corresponding sounds. Glide controls smoothing.',
  'HOLD keeps the chord. ARP plays it. Rate applies in Free and Move. Glide smooths patch changes.',
  'Weave uses two pulse counts per meter. Offset shifts B. Walk adds an offset each cycle. Move and Weave wait for transport.',
- 'Heat shifts tuning. Poles blends in a four-pole filter. Triode drives the sends. Power, Sag and Iron color the returns. Mic sweeps from close dynamic to distant ribbon.',
- 'Scanner selects chorus, vibrato or both. Volume sets the voice level before the returns.'
+ 'Drive is the tube pair, Bias its operating point, Parallel adds upper harmonics. Squash is a three-band FET compressor. Timing 4 to 6 are program dependent. Poles blends in a four-pole filter.',
+ 'Rotary blends in the spinning horn and drum. Speed changes ramp like real motors. Volume sets the voice level before the returns.'
 ]
 for(let k of ['latch','arp'])$(k).onclick=()=>change(k,val[k]?0:1)
 function show(p,b,i){

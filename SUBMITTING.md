@@ -11,7 +11,7 @@ Not submitted yet. No release has been tagged.
 ## Release
 
 ```sh
-git tag v0.6.0 && git push origin v0.6.0
+git tag v0.7.0 && git push origin v0.7.0
 ```
 
 The workflow builds the module, attaches `le-yoto-module.tar.gz` to the release and writes `release.json` on main.

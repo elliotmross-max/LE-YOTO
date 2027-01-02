@@ -1,4 +1,16 @@
-# Performance notes • 0.6.0
+# Performance notes • 0.7.0
+
+## Output stage, off-device
+
+Measured on a Linux x86 machine with test tones and the public or a personal bank, not on Move.
+
+- Saturator, 1 kHz at -18 dBFS: second and third harmonic were 3.3% and 1.5% at Drive 2, 6.7% and 4.2% at Drive 4, and 10% and 13% at Drive 8. Output level moved less than 2 dB across the range.
+- Aliasing at Drive 8 sat 81 dB below a 1 kHz tone and 40 dB below a 5 kHz tone.
+- Compressor at Squash 5: gain reduction was 1.8, 5.5, 9.9 and 14.6 dB for inputs of -18, -12, -6 and 0 dBFS.
+- Across a personal 800-sound bank, median single-note RMS rose from -18.7 to -9.1 dBFS and the spread between the 10th and 90th percentile narrowed from 18 to 10 dB. Peaks stop at -0.4 dBFS.
+- An eight-voice render with returns took about 11% longer per block than 0.6.0. The Move figures below predate this change.
+
+# Earlier notes • 0.6.0
 
 ## Public bank, off-device
 

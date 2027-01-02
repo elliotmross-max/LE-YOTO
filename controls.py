@@ -59,6 +59,11 @@ for m in meta:
  if m["type"]=="float" and m.get("default")==0:m.pop("default")
  if m['type']=='enum':
   for k in ['min','max','step']:m.pop(k,None)
+# Appended last so that older saved states keep their field positions.
+for key,name,default in [('saturate','Drive',3.5),('tube_bias','Bias',5),('parallel','Parallel',2.5),('squash','Squash',4)]:
+ meta.append(dict(key=key,name=name,type='float',max=10,step=.1,default=default))
+meta.append(dict(key='timing',name='Timing',type='enum',options=['Snap','Punch','Smooth','Auto Fast','Auto Mid','Auto Slow'],default=4))
+meta.append(dict(key='big_air',name='Big Air',type='enum',options=['Off','Big','Air','Both'],default=3))
 # Internal patch fields remain in their original serialization order.
 # Both public interfaces use exactly this one list of 48 controls.
 internal=meta
@@ -69,7 +74,7 @@ pages=[
  ('Variations','slot_a slot_b slot_c slot_d slot_e slot_f slot_g slot_h'),
  ('Arpeggiator','latch arp order rate octaves gate swing glide'),
  ('Rhythm','clock meter pulse_a pulse_b offset walk meet stride'),
- ('Circuit','heat poles triode power sag iron cabinet mic'),
+ ('Master','saturate tube_bias parallel squash timing big_air poles cabinet'),
  ('Returns','tank tape feedback rotary speed scanner intensity volume')]
 root=[];levels={};meta=[]
 for j,(name,words) in enumerate(pages):
@@ -80,6 +85,7 @@ for j,(name,words) in enumerate(pages):
  meta.extend(catalog[k] for k in keys)
 assert len(set(m['key'] for m in meta))==48
 levels['root']=dict(name="LE-YOTO",list_param="preset",count_param="preset_count",name_param="preset_name",params=root,knobs=levels['g0']['knobs'])
+assert len(set(m['key'] for m in meta))==48
 def dump(x):return json.dumps(x,separators=(',',':'))
 assert len(dump(meta))<8192
 with open('controls.h','w') as f:
