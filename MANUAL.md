@@ -1,8 +1,8 @@
-# LE-YOTO • 0.5.0 player manual
+# LE-YOTO • 0.6.0 player manual
 
 ## First sound
 
-Keep module.json, dsp.so and web_ui.html together in the le-yoto folder. Load LE-YOTO as a Schwung sound generator and start at low monitor volume. The first sound is Rung Bass. Pick the voice mode before playing. Changing modes clears notes and effect tails.
+Keep module.json, dsp.so, help.json and web_ui.html together in the le-yoto folder. Load LE-YOTO as a Schwung sound generator and start at low monitor volume. The first sound is Rung Bass. Pick the voice mode before playing. Changing modes clears notes and effect tails.
 
 Move and Schwung Remote share **48 controls on six pages**. Preset browsing and Panic are separate commands. The remote HOLD and ARP buttons mirror the Arpeggiator page. Open the synth panel for the active slot in Schwung Manager and wait for “Schwung linked.”
 
@@ -14,6 +14,19 @@ Move and Schwung Remote share **48 controls on six pages**. Preset browsing and 
 | Rhythm | Clock | Meter | Pulse A | Pulse B | Offset | Walk | Meet | Stride |
 | Circuit | Heat | Poles | Triode | Power | Sag | Iron | Cabinet | Mic |
 | Returns | Tank | Tape | Feedback | Rotary | Speed | Scanner | Intensity | Volume |
+
+## Remote editor on iPad and desktop
+
+Join the same network as Move and open `http://move.local:7700/remote-ui` in a browser. Pick the slot that holds LE-YOTO.
+
+- **Landscape** shows the six page buttons in one row. On Variations the XY field sits beside the eight sliders.
+- **Portrait and Split View** stack the field above the sliders. Narrow windows use two columns of controls.
+- **Touch** targets are at least 44 points. One finger drives the XY field and a second finger is ignored until the first lifts.
+- **Base sound** clears all eight pulls in one tap.
+
+## Two sound banks
+
+The public build ships 800 original programs, 40 in each of 20 categories, from Bass to Stab. A personal build made with the import scripts has different sounds under the same program numbers. Program 000 and programs 801–805 are the same in both.
 
 ## Try five against three in 7/8
 
@@ -42,7 +55,7 @@ Each oscillator offers its preset blend and 65 additional waves. A new waveform 
 
 Each preset seeds eight different sound slots. The top row is A–D and the bottom row E–H. Turn one pull to 10 to reach its sound. Multiple pulls aim the cursor between slots. Up to four neighbors contribute at each location. The remote XY pad writes the same eight controls. Lower all eight to return to the base patch. Selecting a preset assigns another group.
 
-Program 000 is silent initialization. Programs 001–800 are the sound bank. The first 20 introduce the categories. Programs 801–805 are test sounds. The local presets.csv maps names to IDs. Imported settings that the engine does not support remain in the local archive. Saved states from 0.4 load with neutral circuit additions. The current interface replaces the earlier manual matrix editor with preset routing and the variation field.
+Program 000 is silent initialization. Programs 001–800 are the sound bank. Programs 801–805 are test sounds. A build writes a presets.csv that maps names to IDs (public/presets.csv for the public bank). Saved states from 0.4 load with neutral circuit additions. The current interface replaces the earlier manual matrix editor with preset routing and the variation field.
 
 ## Circuit and returns
 

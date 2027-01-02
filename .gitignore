@@ -11,3 +11,5 @@ presets.csv
 .venv/
 __pycache__/
 shapes.h
+public/
+dist/

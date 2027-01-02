@@ -4,8 +4,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "controls.h"
+#ifdef PUBLIC_BANK
+#include "public/waves.h"
+#include "public/factory.h"
+#else
 #include "waves.h"
 #include "factory.h"
+#endif
 #include "shapes.h"
 #define SR 44100
 typedef struct {

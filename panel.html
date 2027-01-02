@@ -1,21 +1,89 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LE-YOTO · Remote</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#121316;color:#eadabe;font:13px system-ui}main{max-width:1180px;margin:auto;padding:16px;border-inline:7px solid #513f37;background:repeating-linear-gradient(#ffffff03 0 1px,transparent 1px 4px),#24242a}
-header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:2px solid #d69364;padding-bottom:13px}h1{font:italic 900 34px/1 system-ui;letter-spacing:-2px;margin:0}small,h2,button,output,select,input{font:12px ui-monospace,monospace}small{letter-spacing:2px;color:#f2ae76}button,select,input[type=number]{background:#14171a;border:1px solid #655f58;color:#ffdfad;border-radius:5px;padding:9px;cursor:pointer;min-width:0}button:hover,button.on{background:#f5ae6a;color:#201b17}output{color:#8bedd2}#patch{font:16px monospace;color:#8bf2cc;min-width:140px}section{margin:14px 0;border:1px solid #58544f;border-radius:9px;background:#1d1f23;padding:12px}h2{margin:0 0 12px;letter-spacing:2px;color:#f2ae76;text-transform:uppercase}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}label{display:grid;gap:7px;font-weight:600;min-width:0}label span{display:flex;justify-content:space-between;flex-wrap:wrap}input[type=range]{width:100%;accent-color:#e89c65;margin:0;cursor:pointer}#pad{touch-action:none;position:absolute;inset:17% 12%;cursor:crosshair;background:linear-gradient(90deg,#76d8be50 1px,transparent 1px) 0 0/33.333% 100%,linear-gradient(#76d8be33 1px,transparent 1px) 0 0/100% 25%;border:1px solid #70bd9e}
-.screen{height:210px;background:radial-gradient(ellipse,#183c39,#0c1b20 75%);position:relative;border-radius:12px;border:3px solid #090d10;overflow:hidden}
-#pad b{position:absolute;transform:translate(-50%,-50%);color:#a6ffe0;background:#133331;padding:5px;text-align:center;font:12px monospace;border:1px solid #518977;width:31%;border-radius:4px;pointer-events:none}
-#dot{position:absolute;width:20px;height:20px;border:2px solid #ffcc7b;box-shadow:0 0 16px #ff994f;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
-#rotor{width:40px;height:40px;border-radius:50%;background:repeating-conic-gradient(#ffb768 0deg 10deg,#15171a 10deg 22deg,#75f2c2 22deg 30deg,#181620 30deg 45deg);border:4px solid #090c12;box-shadow:0 0 12px #6fffc433;animation:turn 5s linear infinite;animation-play-state:paused}
-@keyframes turn{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#rotor{animation:none}}
-@media(max-width:630px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:8px;border:0}#pad b{font-size:10px}.screen{height:250px}section{padding:8px}nav{gap:4px}button{padding:7px}}
+:root{color-scheme:dark;--amber:#ffb975;--mint:#94f2cf;--edge:#504f50;--ink:#141619;--cream:#fae9cf;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#121316;color:var(--cream);font:15px system-ui;-webkit-text-size-adjust:100%;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:1440px;margin:auto;padding:16px;border-inline:6px solid #604539;background:repeating-linear-gradient(#ffffff03 0 1px,transparent 1px 4px),#24242a}
+header,.row,.fieldhead{display:flex;align-items:center;gap:12px}
+header,.fieldhead{justify-content:space-between}
+header{padding-bottom:12px;border-bottom:2px solid #ca936b}
+h1{font:italic 900 32px/1 system-ui;letter-spacing:-2px;margin:0}
+small,h2,output{font:13px var(--mono)}
+small,h2{letter-spacing:1.6px;color:var(--amber);text-transform:uppercase}
+h2,p{margin:0}
+p{line-height:1.45;color:#d7cebd;font-size:14px;margin-top:10px}
+output{color:var(--mint);font-variant-numeric:tabular-nums}
+button,select,input{font:16px var(--mono);min-width:0;min-height:48px;border-radius:8px}
+button,select,#preset{background:#151719;border:1px solid #686466;color:var(--cream);padding:8px}
+button,select{cursor:pointer;touch-action:manipulation}
+button{min-width:48px;font:bold 14px system-ui;user-select:none;-webkit-user-select:none}
+button.on,button:active{background:var(--amber);color:#201b17;border-color:var(--amber)}
+button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:#102820}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+#panic{color:#ffad95;border-color:#9b6051;padding-inline:17px}
+#panic:active{color:#211515}
+#bank{display:grid;grid-template-columns:48px 84px 48px minmax(0,1fr) 80px 80px;gap:8px;margin:12px 0;align-items:center}
+#preset{text-align:center;width:100%;font-size:18px;padding-inline:2px;appearance:textfield;-moz-appearance:textfield}
+#preset::-webkit-inner-spin-button,#preset::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#patch{color:var(--mint);font:18px var(--mono);overflow-wrap:anywhere;padding:0 8px}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+nav button{padding-inline:2px}
+#workspace{display:grid;gap:12px;margin:12px 0}
+section{min-width:0;border:1px solid var(--edge);border-radius:12px;background:#1a1c20;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+label{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;background:linear-gradient(#303238,#282a2e);box-shadow:inset 0 1px #ffffff0e;padding:14px 12px 10px;border-radius:9px;font-weight:600}
+label span{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+label output{font-size:16px}
+input[type=range]{appearance:none;-webkit-appearance:none;background:transparent;width:100%;margin:0;accent-color:var(--amber);touch-action:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,#f5ab66 var(--level),#101215 var(--level));height:7px;border-radius:6px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11.5px;border:4px solid #342a25;border-radius:50%;background:#ffc58c;box-shadow:0 0 0 1px #eaaa70,0 3px 6px #111}
+.screen{position:relative;background:radial-gradient(ellipse,#1c4440,#09191c 78%);border:2px solid #090e11;border-radius:12px;min-height:280px;margin-top:10px;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+#pad{position:absolute;inset:16% 12%;background:linear-gradient(90deg,#76d8be55 1px,transparent 1px) 0 0/33.333% 100%,linear-gradient(#76d8be33 1px,transparent 1px) 0 0/100% 25%;border:1px solid #70bd9e}
+#pad b,#dot{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+#pad b{color:#b7ffe6;background:#133331;text-align:center;border:1px solid #518977;width:31%;border-radius:6px;padding:7px 3px;font:13px var(--mono);overflow-wrap:anywhere}
+#dot{width:30px;height:30px;border:3px solid #ffcc7b;background:#f89f4944;box-shadow:0 0 14px #ff994f;border-radius:50%;z-index:2}
+#rotor{width:44px;height:44px;border-radius:50%;background:repeating-conic-gradient(#ffb768 0deg 10deg,#15171a 10deg 22deg,#75f2c2 22deg 30deg,#181620 30deg 45deg);border:4px solid #090c12;animation:turn 5s linear infinite;animation-play-state:paused}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#rotor{animation:none}}
+@media(min-width:960px){
+ #workspace.variations{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+ .variations .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .variations label{padding:7px 12px 2px;gap:0}
+ #field:not([hidden]){display:flex;flex-direction:column}
+ .screen{flex:1}
+ .variations #hint{display:none}
+}
+@media(max-width:820px){
+ main{padding:12px;border-width:3px}
+ nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .grid{gap:8px}
+ section{padding:10px}
+ label{padding:10px 9px 6px}
+ #bank{grid-template-columns:48px 74px 48px minmax(0,1fr) 66px 66px}
+}
+@media(max-width:690px){
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main{border:0;padding:8px}
+ #bank{grid-template-columns:48px 74px 48px 1fr 1fr;gap:6px}
+ #patch{grid-row:2;grid-column:1/-1;padding:4px}
+ #status{font-size:12px;text-align:center}
+ #rotor,header small{display:none}
+ h1{font-size:24px;white-space:nowrap}
+ nav button{font-size:13px}
+ #pad b{font-size:11px;padding:5px 2px}
+ .screen{min-height:245px}
+ header{gap:5px}
+ #panic{padding:6px}
+ #field h2{font-size:12px;letter-spacing:0}
+}
+@media(max-width:370px){#bank{grid-template-columns:46px 60px 46px 1fr 1fr;gap:4px}button{min-width:44px}nav button{font-size:12px}}
 </style>
 <main><header><div class="row"><div id="rotor"></div><div><h1>LE-YOTO</h1><small>ORBITAL AUDIO · 05</small></div></div><output id="status">Waiting for Schwung</output><button id="panic">Panic</button></header>
-<section class="row"><button id="prev" aria-label="Previous preset">◀</button><input id="preset" type="number" min="0" max="805" value="1" aria-label="Preset number"><button id="next" aria-label="Next preset">▶</button><strong id="patch">—</strong><button id="latch">HOLD</button><button id="arp">ARP</button></section>
+<div id="bank"><button id="prev" aria-label="Previous preset">◀</button><input id="preset" type="number" inputmode="numeric" min="0" max="805" value="1" aria-label="Preset number"><button id="next" aria-label="Next preset">▶</button><strong id="patch">—</strong><button id="latch">HOLD</button><button id="arp">ARP</button></div>
 
-<section id="field"><h2>Variation field · A–H</h2><div class="screen"><div id="pad"><i id="dot"></i></div></div><p>Drag to blend. Lower the eight pulls to return to the base patch.</p></section>
-<nav></nav><section><h2 id="title"></h2><div id="edit" class="grid"></div><p id="hint"></p></section>
+<nav aria-label="Control pages"></nav><div id="workspace"><section id="field" hidden><div class="fieldhead"><h2>Variation field · A–H</h2><button id="base">Base sound</button></div><div class="screen"><div id="pad"><i id="dot"></i></div></div><p>Drag to blend. Tap Base sound to clear all eight pulls.</p></section>
+<section><h2 id="title"></h2><div id="edit" class="grid"></div><p id="hint"></p></section></div>
 <small>STEREO · VALVE / SPRING / TAPE / ROTOR</small></main>
 <script src="/static/schwung-remote-api.js"></script>
 <script>
@@ -48,7 +116,8 @@ const hints=[
 ]
 for(let k of ['latch','arp'])$(k).onclick=()=>change(k,val[k]?0:1)
 function show(p,b,i){
- tabs.forEach(t=>t.classList.toggle('on',t===b))
+ tabs.forEach(t=>{t.classList.toggle('on',t===b);t.setAttribute('aria-current',t===b?'page':'false')})
+ $('workspace').classList.toggle('variations',i===1)
  $('title').textContent=p.name;$('field').hidden=i!==1;load('edit',p);$('hint').textContent=hints[i]
 }
 pages.forEach((p,i)=>{
@@ -61,7 +130,9 @@ for(let i=0;i<8;i++){
 function paint(){
  for(let k of ['latch','arp']){$(k).classList.toggle('on',!!val[k]);$(k).setAttribute('aria-pressed',String(!!val[k]))}
  for(const [k,{input,out,m}] of Object.entries(controls)){
-  input.value=val[k];out.textContent=m.options?'':Number(val[k]).toFixed(m.step===.01?2:1)
+  if(Number(input.value)!==val[k]||input.value==='')input.value=val[k]
+  if(!m.options)input.style.setProperty('--level',(100*(val[k]-Number(input.min))/(Number(input.max)-Number(input.min)))+'%')
+  out.textContent=m.options?'':Number(val[k]).toFixed(m.step===1?0:m.step===.01?2:1)
  }
  let x=0,y=0,t=0
  for(let i=0;i<8;i++){let w=val['slot_'+letters[i]]/10;t+=w;x+=w*(i%4);y+=w*Math.floor(i/4)}
@@ -80,9 +151,27 @@ function move(ev){
  }
  paint()
 }
-let frame
-pad.onpointerdown=ev=>{pad.setPointerCapture(ev.pointerId);move(ev)}
-pad.onpointermove=ev=>{if(pad.hasPointerCapture(ev.pointerId)){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>move(ev))}}
+const surface=pad.parentElement
+let frame=0,finger=null
+surface.onpointerdown=ev=>{
+ if(finger!==null||ev.button!==0)return
+ finger=ev.pointerId;surface.setPointerCapture(finger);move(ev)
+}
+surface.onpointermove=ev=>{
+ if(ev.pointerId!==finger)return
+ cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>move(ev))
+}
+function release(ev){
+ if(ev.pointerId!==finger)return
+ cancelAnimationFrame(frame);finger=null
+ if(ev.type==='pointerup')move(ev)
+}
+surface.onpointerup=surface.onpointercancel=surface.onlostpointercapture=release
+$('base').onclick=()=>{
+ cancelAnimationFrame(frame);finger=null
+ for(const ch of letters){let k='slot_'+ch;val[k]=0;send(k,0)}
+ paint()
+}
 function pick(i){preset=Math.min(805,Math.max(0,Math.round(i)));$('preset').value=preset;send('preset',preset)}
 $('prev').onclick=()=>pick(preset-1);$('next').onclick=()=>pick(preset+1);$('preset').onchange=e=>pick(+e.target.value);$('panic').onclick=()=>send('panic',1)
 function receive(params){
@@ -93,7 +182,7 @@ function receive(params){
   if(k==='preset_name')$('patch').textContent=v
 
   if(k.startsWith('slot_name_')&&points[letters.indexOf(k.at(-1))])points[letters.indexOf(k.at(-1))].textContent=k.at(-1).toUpperCase()+' · '+v
-  if(controls[k]){let n=Number(v);if(!Number.isFinite(n))n=controls[k].m.options?.indexOf(v);if(Number.isFinite(n)&&n>=(controls[k].m.min??0))val[k]=n}
+  if(controls[k]&&!(finger!==null&&k.startsWith('slot_'))){let n=Number(v);if(!Number.isFinite(n))n=controls[k].m.options?.indexOf(v);if(Number.isFinite(n)&&n>=(controls[k].m.min??0))val[k]=n}
  }
  paint()
 }

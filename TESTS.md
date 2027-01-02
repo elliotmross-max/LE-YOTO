@@ -1,4 +1,19 @@
-# Performance notes • 0.5.0
+# Performance notes • 0.6.0
+
+## Public bank, off-device
+
+These checks ran on a Linux x86 machine, not on Move.
+
+- All 800 public programs produced sound on a middle C. Peaks ranged from −31.7 to −6.5 dBFS with a median of −15.0 dBFS. None reached the integer rails.
+- The eight-voice render with returns peaked at −3.28 dBFS (RMS −17.79 dBFS) with no rail samples. In a one-second window of the left channel, energy above 2 kHz was more than 50 dB below the total.
+- The performance harness ran clean under address and undefined-behavior sanitizers, and the routing and oscillator checks passed.
+- The ARM64 module cross-compiles. It has not been loaded or timed on Move. The engine source is unchanged apart from the choice of bank, but that does not replace a timing run.
+
+## Remote editor
+
+The panel was tested in Chromium at nine viewport sizes from 320 to 1440 points wide, inside a frame driven by Schwung's own bridge script. No horizontal overflow, controls under 44 points or overlapping field labels were found. Simulated touch covered buttons, slider drag and the XY field with a second finger. Safari on a physical iPad has not been tested.
+
+# Earlier measurements • 0.5.0
 
 ## Move benchmark
 

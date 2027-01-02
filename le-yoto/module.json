@@ -1,1 +1,18 @@
-{"id":"le-yoto","name":"LE-YOTO","abbrev":"LY","version":"0.5.0","description":"Eight-voice XY matrix synthesizer with stereo returns","dsp":"dsp.so","api_version":2,"component_type":"sound_generator","capabilities":{"audio_out":true,"midi_in":true,"chainable":true,"component_type":"sound_generator"}}
+{
+ "id": "le-yoto",
+ "name": "LE-YOTO",
+ "abbrev": "LY",
+ "version": "0.6.0",
+ "description": "Eight-voice matrix synth with hold, polyrhythmic arp and valve-era returns",
+ "dsp": "dsp.so",
+ "api_version": 2,
+ "component_type": "sound_generator",
+ "capabilities": {
+  "audio_out": true,
+  "midi_in": true,
+  "chainable": true,
+  "component_type": "sound_generator"
+ },
+ "author": "elliotmross-max",
+ "min_host_version": "0.11.5"
+}

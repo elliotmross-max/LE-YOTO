@@ -1,0 +1,77 @@
+{
+ "title": "LE-YOTO",
+ "children": [
+  {
+   "title": "First sound",
+   "lines": [
+    "Start with low",
+    "monitor volume.",
+    "Pick a program,",
+    "then play pads.",
+    "",
+    "Choose the voice",
+    "mode first. A new",
+    "mode clears notes."
+   ]
+  },
+  {
+   "title": "Pages",
+   "lines": [
+    "Voice",
+    "Variations",
+    "Arpeggiator",
+    "Rhythm",
+    "Circuit",
+    "Returns",
+    "",
+    "Eight knobs each."
+   ]
+  },
+  {
+   "title": "Hold and Arp",
+   "lines": [
+    "Hold keeps the",
+    "chord. Release all",
+    "keys to replace it.",
+    "",
+    "Arp plays the held",
+    "chord. Both stay on",
+    "across presets."
+   ]
+  },
+  {
+   "title": "Rhythm",
+   "lines": [
+    "Clock: Free, Move",
+    "or Weave.",
+    "",
+    "Weave runs two",
+    "pulse counts over",
+    "the meter.",
+    "",
+    "Move and Weave",
+    "wait for transport."
+   ]
+  },
+  {
+   "title": "Variations",
+   "lines": [
+    "Knobs A to H pull",
+    "toward 8 sounds.",
+    "Glide smooths it.",
+    "All at zero is the",
+    "base sound."
+   ]
+  },
+  {
+   "title": "Remote UI",
+   "lines": [
+    "Open Schwung",
+    "Manager, then",
+    "Remote UI.",
+    "iPad and desktop",
+    "browsers work."
+   ]
+  }
+ ]
+}
